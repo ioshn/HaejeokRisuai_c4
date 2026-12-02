@@ -150,7 +150,11 @@ export interface ModelJobManager {
   ): DurableModelJobRecord[] | null;
   claimJob(jobId: string): Promise<MutationJobResult>;
   deleteJob(jobId: string): Promise<MutationJobResult>;
-  streamJob(jobId: string, res: RouteResponse): Promise<void>;
+  streamJob(
+    jobId: string,
+    res: RouteResponse,
+    options?: { startOffset?: number },
+  ): Promise<void>;
   cleanup(): void;
   journalPath(jobId: string): string;
   close(): Promise<void>;
@@ -607,12 +611,21 @@ export function createModelJobManager({
     return { success: true, deleted: true };
   }
 
-  async function streamJob(jobId: string, res: RouteResponse): Promise<void> {
+  async function streamJob(
+    jobId: string,
+    res: RouteResponse,
+    options?: { startOffset?: number },
+  ): Promise<void> {
     let record = findRecord(jobId);
     if (!record) {
       res.status(404).send({ error: "Job not found" });
       return;
     }
+    const rawStartOffset = Number(options?.startOffset);
+    const startOffset =
+      Number.isFinite(rawStartOffset) && rawStartOffset > 0
+        ? Math.floor(rawStartOffset)
+        : 0;
     let clientGone = false;
     res.on("close", () => {
       clientGone = true;
@@ -649,6 +662,7 @@ export function createModelJobManager({
     res.set("x-accel-buffering", "no");
     res.set("x-model-job-id", record.id);
     res.set("x-model-job-status", record.status);
+    res.set("x-model-job-offset", String(startOffset));
     if (record.upstreamStatus != null) {
       res.set("x-model-job-upstream-status", String(record.upstreamStatus));
     }
@@ -662,7 +676,7 @@ export function createModelJobManager({
       return;
     }
     try {
-      let offset = 0;
+      let offset = startOffset;
       let sawTerminal = false;
       while (!clientGone) {
         const buffer = Buffer.allocUnsafe(64 * 1024);
@@ -740,7 +754,15 @@ export function createModelJobManager({
 
     app.get("/api/model-jobs/:id/stream", ...guards, async (req, res) => {
       if (!(await ensureAuth(req, res))) return;
-      await streamJob(req.params.id, res);
+      const rawOffset = Array.isArray(req.query.offset)
+        ? req.query.offset[0]
+        : req.query.offset;
+      const parsedOffset = Number(rawOffset);
+      const startOffset =
+        Number.isFinite(parsedOffset) && parsedOffset > 0
+          ? Math.floor(parsedOffset)
+          : 0;
+      await streamJob(req.params.id, res, { startOffset });
     });
 
     app.get("/api/model-jobs/:id", ...guards, async (req, res) => {
