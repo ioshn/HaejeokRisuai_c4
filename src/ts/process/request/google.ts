@@ -216,6 +216,7 @@ export async function requestGoogleCloudVertex(
     includeCivicIntegrity: !arg.modelInfo.flags.includes(
       LLMFlags.noCivilIntegrity,
     ),
+    blockOff: arg.modelInfo.flags.includes(LLMFlags.geminiBlockOff),
     settings: presetStore.state.googleSafetySettings,
   });
 
@@ -262,14 +263,17 @@ export async function requestGoogleCloudVertex(
     delete body.systemInstruction;
   }
 
-  body.generation_config = applyModelReasoningEffort(
-    body.generation_config,
-    arg.aiModel,
-    arg.modelInfo,
-    "thinkingConfig.thinkingLevel",
-  );
-  if (body.generation_config?.thinkingConfig?.thinkingLevel) {
-    delete body.generation_config.thinkingBudget;
+  if (arg.modelInfo.flags.includes(LLMFlags.geminiThinking)) {
+    body.generation_config = applyModelReasoningEffort(
+      body.generation_config,
+      arg.aiModel,
+      arg.modelInfo,
+      "thinkingConfig.thinkingLevel",
+      arg.mode,
+    );
+    if (body.generation_config?.thinkingConfig?.thinkingLevel) {
+      delete body.generation_config.thinkingBudget;
+    }
   }
 
   const finalizedGeneration = finalizeGoogleGenerationConfig(
@@ -493,12 +497,16 @@ export async function requestGoogleCloudVertex(
   );
   // Re-apply explicit per-model reasoning effort last so preset/shared params
   // can never override a per-model dropdown choice.
-  if (getModelReasoningEffort(arg.aiModel, arg.modelInfo)) {
+  if (
+    getModelReasoningEffort(arg.aiModel, arg.modelInfo, arg.mode) &&
+    arg.modelInfo.flags.includes(LLMFlags.geminiThinking)
+  ) {
     body.generation_config = applyModelReasoningEffort(
       body.generation_config ?? {},
       arg.aiModel,
       arg.modelInfo,
       "thinkingConfig.thinkingLevel",
+      arg.mode,
     );
     delete body.generation_config.thinkingBudget;
     finalizeGoogleGenerationConfig(body.generation_config, {

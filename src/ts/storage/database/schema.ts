@@ -476,8 +476,21 @@ export interface DatabaseSettings extends PresetSettings {
   togglePresets?: TogglePreset[];
   /** `key=value` lines keyed by model id, added to that model's requests. */
   modelAdditionalParams?: Record<string, string>;
-  /** Reasoning effort value keyed by model id (e.g. "low", "medium", "high", "xhigh"). Persists across preset switches. */
+  /** Reasoning effort value keyed by role + model+provider key (e.g. "main::id" / "sub::id"). Persists across preset switches. */
   modelReasoningEffort?: Record<string, string>;
+  /** Per-role custom flag overrides ignoring prompt preset customFlags ("default" | "on" | "off"). */
+  roleCustomFlagOverrides?: {
+    main?: {
+      geminiThinking?: "default" | "on" | "off";
+      geminiBlockOff?: "default" | "on" | "off";
+      hasStreaming?: "default" | "on" | "off";
+    };
+    sub?: {
+      geminiThinking?: "default" | "on" | "off";
+      geminiBlockOff?: "default" | "on" | "off";
+      hasStreaming?: "default" | "on" | "off";
+    };
+  };
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;

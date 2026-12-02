@@ -115,6 +115,7 @@ interface RouteResponse {
   flushHeaders(): void;
   write(chunk: Buffer): boolean;
   end(chunk?: unknown): unknown;
+  socket?: { setNoDelay?: (noDelay?: boolean) => void } | null;
 }
 
 /** Route registration options. / 라우트 등록 옵션입니다. */
@@ -228,6 +229,9 @@ function requestUpstream(arg: UpstreamRequestArg): Promise<UpstreamResponse> {
         });
       },
     );
+    req.on("socket", (socket) => {
+      socket.setKeepAlive(false);
+    });
     req.on("error", fail);
     req.setTimeout(arg.timeoutMs, () => {
       req.destroy(
@@ -638,8 +642,10 @@ export function createModelJobManager({
       return;
     }
     res.status(200);
+    res.socket?.setNoDelay?.(true);
     res.set("content-type", record.contentType || "application/octet-stream");
     res.set("cache-control", "no-cache, no-transform");
+    res.set("connection", "keep-alive");
     res.set("x-accel-buffering", "no");
     res.set("x-model-job-id", record.id);
     res.set("x-model-job-status", record.status);

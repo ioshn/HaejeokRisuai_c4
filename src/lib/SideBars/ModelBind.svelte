@@ -73,7 +73,7 @@
     }
 </script>
 
-<div class="flex flex-col gap-1 mt-2">
+<div class="flex flex-col gap-1 mt-2 shrink-0">
     <div class="text-[11px] text-textcolor2 px-1">{language.modelBindingTitle}</div>
     {#key currentChat?.id}
         <ModelList triggerClass={slotClass(shown.main)} blankable value={shown.main} noneText={inherit(presetStore.state.aiModel)} onChange={(v) => setSlot('main', v)} />

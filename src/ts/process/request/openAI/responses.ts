@@ -503,6 +503,7 @@ async function buildResponsesBody(
     arg.aiModel,
     arg.modelInfo,
     "reasoning.effort",
+    arg.mode,
   );
   if (body.tools.length === 0) {
     delete body.tools;
@@ -1133,6 +1134,7 @@ export async function requestOpenAIResponseAPI(
     aiModel,
     arg.modelInfo,
     "reasoning.effort",
+    arg.mode,
   );
   if (body.reasoning?.effort) {
     body.reasoning.summary ??= "auto";

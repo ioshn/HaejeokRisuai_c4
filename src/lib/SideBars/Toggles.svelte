@@ -215,8 +215,8 @@ import { getModuleToggles } from "src/ts/process/modules";
 {/snippet}
 
 {#if currentChat}
-    <div class="text-[11px] text-textcolor2 mt-2 px-1">{language.toggleBindingLabel}</div>
-    <div class="flex gap-1 items-stretch w-full">
+    <div class="text-[11px] text-textcolor2 mt-2 px-1 shrink-0">{language.toggleBindingLabel}</div>
+    <div class="flex gap-1 items-stretch w-full shrink-0">
         <button type="button"
             class={`${bindButtonClass} flex-1 justify-center ${isPinned ? bindSetClass : ''}`}
             onclick={togglePin}>

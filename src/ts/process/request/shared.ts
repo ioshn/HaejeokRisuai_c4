@@ -184,21 +184,240 @@ export function resolveModelReasoningEffortMeta(
   return null;
 }
 
+export const REASONING_EFFORT_FOLLOW_PRESET = "__preset__";
+
+export type ReasoningRoleSlot = "main" | "sub";
+export type OverridableCustomFlagKey =
+  | "geminiThinking"
+  | "geminiBlockOff"
+  | "hasStreaming";
+export type CustomFlagOverrideState = "default" | "on" | "off";
+
+export function modeToReasoningRole(
+  mode?: ModelModeExtended,
+): ReasoningRoleSlot {
+  return mode === "model" || mode === undefined ? "main" : "sub";
+}
+
+export function resolveModelProviderKey(
+  aiModel: string | undefined,
+  modelInfo?: LLMModel | null,
+  mode?: ModelModeExtended,
+): string {
+  const id = (aiModel || modelInfo?.id || "").trim();
+  if (!id) return "";
+  const db = settingsStore.state;
+  const preset = presetStore.state;
+  const isSub = mode !== undefined && mode !== "model";
+  const featureOverride =
+    isSub &&
+    preset.seperateModelsForAxModels &&
+    (mode === "memory" ||
+      mode === "emotion" ||
+      mode === "translate" ||
+      mode === "otherAx")
+      ? preset.providerModelOverrides?.[mode]
+      : undefined;
+
+  if (id === "openrouter") {
+    const subModel = isSub
+      ? featureOverride?.openrouterRequestModel ||
+        preset.openrouterSubRequestModel ||
+        preset.openrouterRequestModel
+      : preset.openrouterRequestModel;
+    return subModel ? `openrouter@@${subModel.trim()}` : id;
+  }
+
+  if (id === "nanogpt") {
+    const subModel = isSub
+      ? featureOverride?.nanogptRequestModel ||
+        db.nanogptSubRequestModel ||
+        db.nanogptRequestModel
+      : db.nanogptRequestModel;
+    const prov = isSub
+      ? featureOverride?.nanogptProvider ||
+        db.nanogptSubProvider ||
+        db.nanogptProvider
+      : db.nanogptProvider;
+    const subEp = isSub
+      ? (featureOverride?.nanogptUseSubscriptionEndpoint ??
+        db.nanogptSubUseSubscriptionEndpoint)
+      : db.nanogptUseSubscriptionEndpoint;
+    return `nanogpt@@${(subModel || "").trim()}@@${(prov || "").trim()}@@${subEp ? "sub" : "std"}`;
+  }
+
+  if (id === "reverse_proxy") {
+    const reqModel = isSub
+      ? featureOverride?.customProxyRequestModel ||
+        preset.customProxySubRequestModel ||
+        preset.customProxyRequestModel
+      : preset.customProxyRequestModel;
+    const url = (preset.forceReplaceUrl || "").trim();
+    return `reverse_proxy@@${preset.customAPIFormat}@@${url}@@${(reqModel || "").trim()}`;
+  }
+
+  if (id === "ollama-hosted" || id === "ollama-cloud") {
+    const modelName =
+      id === "ollama-cloud"
+        ? isSub
+          ? featureOverride?.ollamaCloudModel ||
+            db.ollamaCloudSubModel ||
+            db.ollamaCloudModel
+          : db.ollamaCloudModel
+        : isSub
+          ? featureOverride?.ollamaModel || db.ollamaSubModel || db.ollamaModel
+          : db.ollamaModel;
+    return `${id}@@${(modelName || "").trim()}`;
+  }
+
+  return id;
+}
+
+function pickDefaultEffortForRole(
+  role: ReasoningRoleSlot,
+  options: readonly string[],
+): string | undefined {
+  if (options.length === 0) return undefined;
+  if (role === "main") {
+    if (options.includes("high")) return "high";
+    if (options.includes("max")) return "max";
+    if (options.includes("medium")) return "medium";
+    return options[options.length - 1];
+  }
+  if (options.includes("low")) return "low";
+  if (options.includes("minimal")) return "minimal";
+  if (options.includes("medium")) return "medium";
+  if (options.includes("high")) return "high";
+  return options[0];
+}
+
+export function getRoleCustomFlagOverride(
+  role: ReasoningRoleSlot,
+  flagKey: OverridableCustomFlagKey,
+): CustomFlagOverrideState {
+  const val = settingsStore.state.roleCustomFlagOverrides?.[role]?.[flagKey];
+  return val === "on" || val === "off" ? val : "default";
+}
+
+export function applyRoleCustomFlagOverrides(
+  flags: readonly LLMFlags[],
+  mode?: ModelModeExtended,
+): LLMFlags[] {
+  const role = modeToReasoningRole(mode);
+  const overrides = settingsStore.state.roleCustomFlagOverrides?.[role];
+  if (!overrides) return [...flags];
+
+  const next = new Set<LLMFlags>(flags);
+  const mapping: ReadonlyArray<[OverridableCustomFlagKey, LLMFlags]> = [
+    ["geminiThinking", LLMFlags.geminiThinking],
+    ["geminiBlockOff", LLMFlags.geminiBlockOff],
+    ["hasStreaming", LLMFlags.hasStreaming],
+  ];
+  for (const [key, flagEnum] of mapping) {
+    const state = overrides[key];
+    if (state === "on") next.add(flagEnum);
+    else if (state === "off") next.delete(flagEnum);
+  }
+  return [...next];
+}
+
+function resolveStoredReasoningCandidates(
+  map: Record<string, string>,
+  role: ReasoningRoleSlot,
+  aiModel: string | undefined,
+  modelInfo: LLMModel | null | undefined,
+  mode: ModelModeExtended | undefined,
+): Array<string | undefined> {
+  const compositeKey = resolveModelProviderKey(aiModel, modelInfo, mode);
+  const rolePrefixed = compositeKey ? `${role}::${compositeKey}` : "";
+  const roleModelKey = aiModel ? `${role}::${aiModel}` : "";
+  return [
+    rolePrefixed ? map[rolePrefixed] : undefined,
+    roleModelKey && roleModelKey !== rolePrefixed ? map[roleModelKey] : undefined,
+    ...(role === "main"
+      ? [
+          aiModel ? map[aiModel] : undefined,
+          modelInfo?.id && modelInfo.id !== aiModel
+            ? map[modelInfo.id]
+            : undefined,
+        ]
+      : []),
+  ];
+}
+
+export function getStoredReasoningEffortChoice(
+  role: ReasoningRoleSlot,
+  aiModel?: string,
+  modelInfo?: LLMModel | null,
+): string {
+  const meta = resolveModelReasoningEffortMeta(modelInfo);
+  const map = settingsStore.state.modelReasoningEffort ?? {};
+  const mode: ModelModeExtended = role === "main" ? "model" : "submodel";
+
+  const candidates = resolveStoredReasoningCandidates(
+    map,
+    role,
+    aiModel,
+    modelInfo,
+    mode,
+  );
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (trimmed) return trimmed;
+  }
+
+  if (meta && meta.options.length > 0) {
+    return (
+      pickDefaultEffortForRole(role, meta.options) ??
+      REASONING_EFFORT_FOLLOW_PRESET
+    );
+  }
+  return REASONING_EFFORT_FOLLOW_PRESET;
+}
+
+export function setStoredReasoningEffortChoice(
+  role: ReasoningRoleSlot,
+  aiModel: string | undefined,
+  modelInfo: LLMModel | null | undefined,
+  choice: string,
+): void {
+  if (!aiModel) return;
+  const mode: ModelModeExtended = role === "main" ? "model" : "submodel";
+  const compositeKey = resolveModelProviderKey(aiModel, modelInfo, mode);
+  if (!compositeKey) return;
+  const storageKey = `${role}::${compositeKey}`;
+  const next = { ...(settingsStore.state.modelReasoningEffort ?? {}) };
+  if (choice) next[storageKey] = choice;
+  else delete next[storageKey];
+  settingsStore.state.modelReasoningEffort = next;
+}
+
 export function getModelReasoningEffort(
   aiModel?: string,
   modelInfo?: LLMModel | null,
+  mode?: ModelModeExtended,
 ): string | undefined {
   const map = settingsStore.state.modelReasoningEffort;
   if (!map) return undefined;
-  if (aiModel) {
-    const direct = map[aiModel]?.trim();
-    if (direct) return direct;
+
+  const meta = resolveModelReasoningEffortMeta(modelInfo);
+  const role = modeToReasoningRole(mode);
+  const candidates = resolveStoredReasoningCandidates(
+    map,
+    role,
+    aiModel,
+    modelInfo,
+    mode,
+  );
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    if (trimmed === REASONING_EFFORT_FOLLOW_PRESET) return undefined;
+    return trimmed;
   }
-  if (modelInfo?.id && modelInfo.id !== aiModel) {
-    const byInfoId = map[modelInfo.id]?.trim();
-    if (byInfoId) return byInfoId;
-  }
-  return undefined;
+
+  if (!meta || meta.options.length === 0) return undefined;
+  return pickDefaultEffortForRole(role, meta.options);
 }
 
 export function applyModelReasoningEffort<T extends Record<string, any>>(
@@ -206,8 +425,9 @@ export function applyModelReasoningEffort<T extends Record<string, any>>(
   aiModel: string | undefined,
   modelInfo: LLMModel | undefined,
   pathOverride?: string,
+  mode?: ModelModeExtended,
 ): T {
-  const effort = getModelReasoningEffort(aiModel, modelInfo);
+  const effort = getModelReasoningEffort(aiModel, modelInfo, mode);
   if (!effort || !modelInfo) {
     return body;
   }
