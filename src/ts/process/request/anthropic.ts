@@ -191,7 +191,11 @@ export async function requestClaude(
 
   // Handle thinking mode: off, adaptive, or budget
   // Explicit per-model reasoning effort overrides preset thinkingType === "off".
-  const explicitModelEffort = getModelReasoningEffort(aiModel, arg.modelInfo);
+  const explicitModelEffort = getModelReasoningEffort(
+    aiModel,
+    arg.modelInfo,
+    arg.mode,
+  );
   const thinkingType = resolveClaudeThinkingType(
     arg.modelInfo.flags,
     explicitModelEffort &&

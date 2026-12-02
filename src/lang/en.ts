@@ -2302,9 +2302,11 @@ export const languageEnglish = {
   additionalParamsSubModel: "Additional Parameters — Auxiliary Model",
   additionalParamsPreset: "Additional Parameters — Prompt Preset",
   modelReasoningEffortLabel: "Reasoning Effort",
-  modelReasoningEffortDefault: "Default (preset / model default)",
+  modelReasoningEffortDefault: "Follow Prompt Preset",
   modelReasoningEffortDesc:
-    "Persistently saved per model ID regardless of prompt preset changes.",
+    "Saved per role (main/sub) and model+provider combination across preset changes. (Default: Main High / Sub Low)",
+  roleCustomFlagOverrideLabel: "Flag Overrides (Ignore Preset)",
+  roleCustomFlagDefault: "Default",
   modelAdditionalParamsDesc:
     "One per line. Supports `key=value` / `key=json::{...}` / `header::Name=value` / `key={{none}}`. Persistently saved per model ID regardless of preset changes.",
   presetAdditionalParamsDesc:

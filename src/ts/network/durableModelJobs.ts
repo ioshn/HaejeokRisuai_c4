@@ -113,6 +113,8 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 const MAX_REATTACH_ATTEMPTS = 5;
 const MAX_NO_PROGRESS_REATTACHES = 3;
+const STREAM_STALL_CHECK_MS = 12_000;
+const STREAM_MAX_SILENT_REFRESH_MS = 45_000;
 
 export interface DurableModelJobFetchArgs {
   body: string;
@@ -229,6 +231,20 @@ export async function fetchViaDurableModelJob(
       arg.signal?.addEventListener("abort", onAbort, { once: true });
     });
 
+  let streamAbortController = new AbortController();
+  const forwardParentAbort = () => streamAbortController.abort();
+  if (arg.signal) {
+    if (arg.signal.aborted) streamAbortController.abort();
+    else arg.signal.addEventListener("abort", forwardParentAbort);
+  }
+  const detachStreamAbortForward = () => {
+    arg.signal?.removeEventListener("abort", forwardParentAbort);
+  };
+  const detachAllAborts = () => {
+    detachAbort();
+    detachStreamAbortForward();
+  };
+
   let streamResponse: Response | null = null;
   let attachAborted = false;
   let lastAttachError: unknown = null;
@@ -237,8 +253,16 @@ export async function fetchViaDurableModelJob(
       if (attempt > 0) await sleepAbortable(500 * 2 ** (attempt - 1));
       streamResponse = await fetch(
         `/api/model-jobs/${encodeURIComponent(jobId)}/stream`,
-        { headers: await authHeaders(), signal: arg.signal },
+        { headers: await authHeaders(), signal: streamAbortController.signal },
       );
+      if (
+        !streamResponse.headers.has("x-model-job-id") &&
+        (streamResponse.status === 408 || streamResponse.status >= 502)
+      ) {
+        void streamResponse.body?.cancel().catch(() => {});
+        streamResponse = null;
+        continue;
+      }
       break;
     } catch (error) {
       lastAttachError = error;
@@ -249,7 +273,7 @@ export async function fetchViaDurableModelJob(
     }
   }
   if (!streamResponse) {
-    detachAbort();
+    detachAllAborts();
     releaseOwnership(!attachAborted);
     if (attachAborted) throw lastAttachError;
     throw new Error(
@@ -266,7 +290,7 @@ export async function fetchViaDurableModelJob(
       : Number.NaN;
   if (!streamResponse.ok) {
     const errorText = await streamResponse.text().catch(() => "");
-    detachAbort();
+    detachAllAborts();
     releaseOwnership(false);
     void (async () => {
       await fetch(`/api/model-jobs/${encodeURIComponent(jobId)}/claim`, {
@@ -299,7 +323,7 @@ export async function fetchViaDurableModelJob(
     upstreamStatus < 200 ||
     upstreamStatus > 599
   ) {
-    detachAbort();
+    detachAllAborts();
     releaseOwnership(true);
     throw new TypeError("Model job upstream connection failed.");
   }
@@ -309,25 +333,60 @@ export async function fetchViaDurableModelJob(
   let skipBytes = 0;
   let progressedSinceAttach = true;
   let noProgressReattaches = 0;
+  let lastStreamActivityAt = Date.now();
 
-  const reattach = async (): Promise<boolean> => {
+  const reattach = async (
+    options: { countNoProgress?: boolean; immediateFirstTry?: boolean } = {},
+  ): Promise<boolean> => {
+    const countNoProgress = options.countNoProgress ?? true;
     if (progressedSinceAttach) {
       noProgressReattaches = 0;
-    } else if (++noProgressReattaches >= MAX_NO_PROGRESS_REATTACHES) {
+    } else if (
+      countNoProgress &&
+      ++noProgressReattaches >= MAX_NO_PROGRESS_REATTACHES
+    ) {
       return false;
     }
+    try {
+      streamAbortController.abort();
+    } catch {}
+    try {
+      await reader.cancel();
+    } catch {}
     for (let attempt = 0; attempt < MAX_REATTACH_ATTEMPTS; attempt++) {
       try {
-        await sleepAbortable(500 * 2 ** attempt);
+        if (attempt > 0 || !options.immediateFirstTry) {
+          await sleepAbortable(500 * 2 ** Math.max(0, attempt));
+        }
+        if (arg.signal?.aborted) return false;
+        streamAbortController = new AbortController();
+        if (arg.signal?.aborted) {
+          streamAbortController.abort();
+          return false;
+        }
         const response = await fetch(
           `/api/model-jobs/${encodeURIComponent(jobId)}/stream`,
-          { headers: await authHeaders(), signal: arg.signal },
+          {
+            headers: await authHeaders(),
+            signal: streamAbortController.signal,
+          },
         );
         if (response.status === 404) return false;
-        if (!response.ok || !response.body) continue;
+        if (!response.ok || !response.body) {
+          void response.body?.cancel().catch(() => {});
+          continue;
+        }
+        if (
+          !response.headers.has("x-model-job-id") &&
+          (response.status === 408 || response.status >= 502)
+        ) {
+          void response.body?.cancel().catch(() => {});
+          continue;
+        }
         reader = response.body.getReader();
         skipBytes = deliveredBytes;
         progressedSinceAttach = false;
+        lastStreamActivityAt = Date.now();
         return true;
       } catch {
         if (arg.signal?.aborted) return false;
@@ -338,7 +397,7 @@ export async function fetchViaDurableModelJob(
 
   const getJob = async (): Promise<Pick<
     DurableModelJobRecord,
-    "status" | "error"
+    "status" | "error" | "bytes"
   > | null> => {
     try {
       const response = await fetch(
@@ -362,20 +421,131 @@ export async function fetchViaDurableModelJob(
     })().catch(() => {});
   };
 
+  let activeReadPromise: Promise<ReadableStreamReadResult<Uint8Array>> | null =
+    null;
+  let activeReadReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+  const readNextWithStallGuard = async (): Promise<
+    | { kind: "result"; read: ReadableStreamReadResult<Uint8Array> }
+    | { kind: "reattach"; immediate: boolean; countNoProgress: boolean }
+  > => {
+    while (true) {
+      if (activeReadReader !== reader || !activeReadPromise) {
+        activeReadReader = reader;
+        activeReadPromise = reader.read();
+      }
+      const pendingRead = activeReadPromise;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const raced = await Promise.race([
+        pendingRead.then((read) => ({ type: "read" as const, read })),
+        new Promise<{ type: "stall" }>((resolve) => {
+          timer = setTimeout(
+            () => resolve({ type: "stall" }),
+            STREAM_STALL_CHECK_MS,
+          );
+        }),
+      ]).finally(() => {
+        if (timer !== null) clearTimeout(timer);
+      });
+
+      if (raced.type === "read") {
+        activeReadPromise = null;
+        return { kind: "result", read: raced.read };
+      }
+
+      if (arg.signal?.aborted) {
+        void pendingRead.catch(() => {});
+        activeReadPromise = null;
+        throw abortError();
+      }
+
+      const job = await getJob();
+      const serverBytes = typeof job?.bytes === "number" ? job.bytes : 0;
+      const serverAhead = serverBytes > deliveredBytes;
+      const serverTerminal =
+        job !== null &&
+        (job.status === "done" ||
+          job.status === "failed" ||
+          job.status === "aborted");
+
+      if (serverAhead || serverTerminal) {
+        void pendingRead.catch(() => {});
+        activeReadPromise = null;
+        return {
+          kind: "reattach",
+          immediate: true,
+          countNoProgress: !serverAhead,
+        };
+      }
+
+      if (Date.now() - lastStreamActivityAt >= STREAM_MAX_SILENT_REFRESH_MS) {
+        void pendingRead.catch(() => {});
+        activeReadPromise = null;
+        return {
+          kind: "reattach",
+          immediate: true,
+          countNoProgress: false,
+        };
+      }
+    }
+  };
+
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       while (true) {
         let read: ReadableStreamReadResult<Uint8Array>;
         try {
-          read = await reader.read();
+          const outcome = await readNextWithStallGuard();
+          if (outcome.kind === "reattach") {
+            if (
+              await reattach({
+                immediateFirstTry: outcome.immediate,
+                countNoProgress: outcome.countNoProgress,
+              })
+            ) {
+              continue;
+            }
+            const terminalCheck = await getJob();
+            if (
+              terminalCheck?.status === "done" &&
+              (terminalCheck.bytes ?? 0) <= deliveredBytes
+            ) {
+              detachAllAborts();
+              releaseOwnership();
+              controller.close();
+              claimJob();
+              return;
+            }
+            if (
+              terminalCheck?.status === "failed" ||
+              terminalCheck?.status === "aborted"
+            ) {
+              detachAllAborts();
+              releaseOwnership();
+              if (terminalCheck.status === "failed") claimJob();
+              controller.error(
+                new Error(
+                  terminalCheck.error ?? `Model job ${terminalCheck.status}.`,
+                ),
+              );
+              return;
+            }
+            detachAllAborts();
+            releaseOwnership(true);
+            throw new Error(
+              "The server is still generating, but the result stream could not be reattached.",
+            );
+          }
+          read = outcome.read;
         } catch (error) {
+          activeReadPromise = null;
           if (arg.signal?.aborted) {
-            detachAbort();
+            detachAllAborts();
             releaseOwnership();
             throw error;
           }
           if (await reattach()) continue;
-          detachAbort();
+          detachAllAborts();
           releaseOwnership(true);
           throw new Error(
             "The server is still generating, but the result stream could not be reattached.",
@@ -383,6 +553,7 @@ export async function fetchViaDurableModelJob(
         }
 
         if (!read.done) {
+          lastStreamActivityAt = Date.now();
           let chunk = read.value;
           if (skipBytes > 0) {
             if (chunk.length <= skipBytes) {
@@ -399,27 +570,34 @@ export async function fetchViaDurableModelJob(
         }
 
         if (arg.signal?.aborted) {
-          detachAbort();
+          detachAllAborts();
           releaseOwnership();
           throw abortError();
         }
         const job = await getJob();
         if (job?.status === "done") {
-          detachAbort();
+          if (typeof job.bytes === "number" && job.bytes > deliveredBytes) {
+            if (
+              await reattach({ immediateFirstTry: true, countNoProgress: true })
+            ) {
+              continue;
+            }
+          }
+          detachAllAborts();
           releaseOwnership();
           controller.close();
           claimJob();
           return;
         }
         if (job?.status === "failed" || job?.status === "aborted") {
-          detachAbort();
+          detachAllAborts();
           releaseOwnership();
           if (job.status === "failed") claimJob();
           controller.error(new Error(job.error ?? `Model job ${job.status}.`));
           return;
         }
         if (await reattach()) continue;
-        detachAbort();
+        detachAllAborts();
         releaseOwnership(true);
         if (arg.signal?.aborted) throw abortError();
         controller.error(
@@ -431,8 +609,11 @@ export async function fetchViaDurableModelJob(
       }
     },
     cancel(reason) {
-      detachAbort();
+      detachAllAborts();
       releaseOwnership();
+      try {
+        streamAbortController.abort();
+      } catch {}
       return reader.cancel(reason);
     },
   });

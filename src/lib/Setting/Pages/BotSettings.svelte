@@ -50,7 +50,18 @@
     import { resolveChatBoundModel } from "src/ts/process/request/chatModelBinding";
     import PocketRegistryControls from "./Model/PocketRegistryControls.svelte";
     import { pocketRegistryStore } from "src/ts/model/pocketRegistry/state.svelte";
-    import { resolveModelReasoningEffortMeta } from "src/ts/process/request/shared";
+    import {
+        REASONING_EFFORT_FOLLOW_PRESET,
+        applyRoleCustomFlagOverrides,
+        getRoleCustomFlagOverride,
+        getStoredReasoningEffortChoice,
+        resolveModelProviderKey,
+        resolveModelReasoningEffortMeta,
+        setStoredReasoningEffortChoice,
+        type CustomFlagOverrideState,
+        type OverridableCustomFlagKey,
+        type ReasoningRoleSlot,
+    } from "src/ts/process/request/shared";
 
     let modelTab = $state<'main' | 'sub' | 'provider'>('main');
     let providerModelRole = $state<'main' | 'sub' | 'memory' | 'translate' | 'emotion' | 'otherAx'>('main');
@@ -232,10 +243,20 @@
     let effectiveSubModelId = $derived(
         resolveChatBoundModel(characterStore.currentChat, 'submodel') || presetStore.state.subModel
     )
-    let modelInfo = $derived(getModelInfo(effectiveMainModelId))
-    let subModelInfo = $derived(getModelInfo(effectiveSubModelId))
+    let rawModelInfo = $derived(getModelInfo(effectiveMainModelId))
+    let rawSubModelInfo = $derived(getModelInfo(effectiveSubModelId))
+    let modelInfo = $derived({
+        ...rawModelInfo,
+        flags: applyRoleCustomFlagOverrides(rawModelInfo.flags ?? [], 'model'),
+    })
+    let subModelInfo = $derived({
+        ...rawSubModelInfo,
+        flags: applyRoleCustomFlagOverrides(rawSubModelInfo.flags ?? [], 'submodel'),
+    })
     let mainReasoningMeta = $derived(resolveModelReasoningEffortMeta(modelInfo))
     let subReasoningMeta = $derived(resolveModelReasoningEffortMeta(subModelInfo))
+    let mainCompositeKey = $derived(resolveModelProviderKey(effectiveMainModelId, modelInfo, 'model'))
+    let subCompositeKey = $derived(resolveModelProviderKey(effectiveSubModelId, subModelInfo, 'submodel'))
 
     const REASONING_EFFORT_LABELS: Record<string, string> = {
         none: 'None',
@@ -251,17 +272,28 @@
         return REASONING_EFFORT_LABELS[value] ?? value;
     }
 
-    function getModelReasoningEffortValue(modelId: string | undefined): string {
-        if (!modelId) return '';
-        return settingsStore.state.modelReasoningEffort?.[modelId] ?? '';
-    }
+    const OVERRIDABLE_FLAGS: ReadonlyArray<{ key: OverridableCustomFlagKey; label: string }> = [
+        { key: 'geminiThinking', label: '[geminithoughts]' },
+        { key: 'geminiBlockOff', label: '[geminiblockoff]' },
+        { key: 'hasStreaming', label: '[hasstream]' },
+    ];
 
-    function setModelReasoningEffortValue(modelId: string | undefined, value: string) {
-        if (!modelId) return;
-        const next = { ...(settingsStore.state.modelReasoningEffort ?? {}) };
-        if (value) next[modelId] = value;
-        else delete next[modelId];
-        settingsStore.state.modelReasoningEffort = next;
+    function setRoleFlagOverride(
+        role: ReasoningRoleSlot,
+        flagKey: OverridableCustomFlagKey,
+        state: CustomFlagOverrideState,
+    ) {
+        const current = settingsStore.state.roleCustomFlagOverrides ?? { main: {}, sub: {} };
+        const roleObj = { ...(current[role] ?? {}) };
+        if (state === 'default') {
+            delete roleObj[flagKey];
+        } else {
+            roleObj[flagKey] = state;
+        }
+        settingsStore.state.roleCustomFlagOverrides = {
+            ...current,
+            [role]: roleObj,
+        };
     }
     let configuredModelIds = $derived.by(() => {
         const ids = [effectiveMainModelId, effectiveSubModelId, presetStore.state.aiModel, presetStore.state.subModel]
@@ -1409,6 +1441,35 @@
 {/if}
 
 {#if submenu === 1 || submenu === -1}
+    {#snippet roleFlagOverrideControls(role: ReasoningRoleSlot)}
+        <div class="flex flex-col gap-1.5 rounded-md border border-darkborderc/70 bg-darkbg/20 px-2.5 py-2 my-1">
+            <span class="text-textcolor text-xs font-medium">{language.roleCustomFlagOverrideLabel}</span>
+            <div class="flex flex-col gap-1.5">
+                {#each OVERRIDABLE_FLAGS as item (item.key)}
+                    {@const currentVal = getRoleCustomFlagOverride(role, item.key)}
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-mono text-textcolor2">{item.label}</span>
+                        <div class="inline-flex rounded-md border border-darkborderc overflow-hidden bg-darkbg/50 shrink-0">
+                            {#each [
+                                { val: 'default', text: language.roleCustomFlagDefault },
+                                { val: 'on', text: 'ON' },
+                                { val: 'off', text: 'OFF' },
+                            ] as opt (opt.val)}
+                                <button
+                                    type="button"
+                                    class="px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {currentVal === opt.val ? 'bg-selected text-textcolor font-semibold' : 'text-textcolor2 hover:text-textcolor'}"
+                                    onclick={() => setRoleFlagOverride(role, item.key, opt.val as CustomFlagOverrideState)}
+                                >
+                                    {opt.text}
+                                </button>
+                            {/each}
+                        </div>
+                    </div>
+                {/each}
+            </div>
+        </div>
+    {/snippet}
+
     <!-- Data-driven basic parameters -->
     <SettingRenderer items={allBasicParameterItems.slice(0, basicParameterItems.length)} {modelInfo} {subModelInfo} />
     <div class="border-t border-darkborderc mt-2 mb-3"></div>
@@ -1416,20 +1477,20 @@
         <div class="flex flex-col gap-1.5">
             <span class="text-textcolor font-medium">{language.additionalParamsMainModel} ({modelInfo.shortName || effectiveMainModelId || language.none})</span>
             {#if mainReasoningMeta && effectiveMainModelId}
-                {@const mainEffortVal = getModelReasoningEffortValue(effectiveMainModelId)}
-                {@const mainEffortOptions = mainEffortVal && !mainReasoningMeta.options.includes(mainEffortVal) ? [...mainReasoningMeta.options, mainEffortVal] : mainReasoningMeta.options}
+                {@const mainEffortVal = getStoredReasoningEffortChoice('main', effectiveMainModelId, modelInfo)}
+                {@const mainEffortOptions = mainEffortVal && mainEffortVal !== REASONING_EFFORT_FOLLOW_PRESET && !mainReasoningMeta.options.includes(mainEffortVal) ? [...mainReasoningMeta.options, mainEffortVal] : mainReasoningMeta.options}
                 <div class="flex flex-col gap-1 mb-1">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-textcolor text-xs font-medium">{language.modelReasoningEffortLabel}</span>
                         <span class="text-[11px] text-textcolor2/70 font-mono">→ {mainReasoningMeta.path}</span>
                     </div>
-                    {#key effectiveMainModelId}
+                    {#key mainCompositeKey}
                         <SelectInput
                             size="sm"
                             value={mainEffortVal}
-                            onchange={(e) => setModelReasoningEffortValue(effectiveMainModelId, e.currentTarget.value)}
+                            onchange={(e) => setStoredReasoningEffortChoice('main', effectiveMainModelId, modelInfo, e.currentTarget.value)}
                         >
-                            <OptionInput value="">{language.modelReasoningEffortDefault}</OptionInput>
+                            <OptionInput value={REASONING_EFFORT_FOLLOW_PRESET}>{language.modelReasoningEffortDefault}</OptionInput>
                             {#each mainEffortOptions as opt}
                                 <OptionInput value={opt}>{formatReasoningEffortOption(opt)}</OptionInput>
                             {/each}
@@ -1438,6 +1499,7 @@
                     <span class="text-textcolor2 text-[11px]">{language.modelReasoningEffortDesc}</span>
                 </div>
             {/if}
+            {@render roleFlagOverrideControls('main')}
             <span class="text-textcolor2 text-xs">{language.modelAdditionalParamsDesc}</span>
             {#key effectiveMainModelId}
                 <textarea
@@ -1459,20 +1521,20 @@
         <div class="flex flex-col gap-1.5">
             <span class="text-textcolor font-medium">{language.additionalParamsSubModel} ({subModelInfo.shortName || effectiveSubModelId || language.none})</span>
             {#if subReasoningMeta && effectiveSubModelId}
-                {@const subEffortVal = getModelReasoningEffortValue(effectiveSubModelId)}
-                {@const subEffortOptions = subEffortVal && !subReasoningMeta.options.includes(subEffortVal) ? [...subReasoningMeta.options, subEffortVal] : subReasoningMeta.options}
+                {@const subEffortVal = getStoredReasoningEffortChoice('sub', effectiveSubModelId, subModelInfo)}
+                {@const subEffortOptions = subEffortVal && subEffortVal !== REASONING_EFFORT_FOLLOW_PRESET && !subReasoningMeta.options.includes(subEffortVal) ? [...subReasoningMeta.options, subEffortVal] : subReasoningMeta.options}
                 <div class="flex flex-col gap-1 mb-1">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-textcolor text-xs font-medium">{language.modelReasoningEffortLabel}</span>
                         <span class="text-[11px] text-textcolor2/70 font-mono">→ {subReasoningMeta.path}</span>
                     </div>
-                    {#key effectiveSubModelId}
+                    {#key subCompositeKey}
                         <SelectInput
                             size="sm"
                             value={subEffortVal}
-                            onchange={(e) => setModelReasoningEffortValue(effectiveSubModelId, e.currentTarget.value)}
+                            onchange={(e) => setStoredReasoningEffortChoice('sub', effectiveSubModelId, subModelInfo, e.currentTarget.value)}
                         >
-                            <OptionInput value="">{language.modelReasoningEffortDefault}</OptionInput>
+                            <OptionInput value={REASONING_EFFORT_FOLLOW_PRESET}>{language.modelReasoningEffortDefault}</OptionInput>
                             {#each subEffortOptions as opt}
                                 <OptionInput value={opt}>{formatReasoningEffortOption(opt)}</OptionInput>
                             {/each}
@@ -1481,6 +1543,7 @@
                     <span class="text-textcolor2 text-[11px]">{language.modelReasoningEffortDesc}</span>
                 </div>
             {/if}
+            {@render roleFlagOverrideControls('sub')}
             <span class="text-textcolor2 text-xs">{language.modelAdditionalParamsDesc}</span>
             {#key effectiveSubModelId}
                 <textarea

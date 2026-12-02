@@ -52,12 +52,16 @@ import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIco
     let tokens = $state(0)
 
     function isLocallyActivated(book: loreBook){
-        return book.id ? characterStore.currentChat?.localLore.some(e => e.id === book.id) : false
+        return book.id ? (characterStore.currentChat?.localLore?.some(e => e.id === book.id) ?? false) : false
     }
     function activateLocally(book: loreBook){
+        const chat = characterStore.currentChat
+        if(!chat) return
         if(!book.id){
             book.id = v4()
         }
+        chat.localLore ??= []
+        if(chat.localLore.some(e => e.id === book.id)) return
         
         const childLore: loreBook = {
             key: '',
@@ -70,7 +74,7 @@ import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIco
             selective: false,
             id: book.id,
         }
-        characterStore.currentChat.localLore.push(childLore)
+        chat.localLore.push(childLore)
     }
     function deactivateLocally(book: loreBook){
         if(!book.id) return
@@ -133,8 +137,25 @@ import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIco
                 <span>{value.comment.length === 0 ? value.key.length === 0 ? "Unnamed Lore" : value.key : value.comment}</span>
             {/if}
         </button>
+        {#if value.mode !== 'folder' && !value.alwaysActive && settingsStore.state.localActivationInGlobalLorebook && characterStore.currentCharacter?.globalLore?.includes(value)}
+            {@const locallyActive = isLocallyActivated(value)}
+            <button
+                type="button"
+                class="mr-1 cursor-pointer transition-opacity"
+                class:text-textcolor={locallyActive}
+                class:text-textcolor2={!locallyActive}
+                class:opacity-50={!locallyActive}
+                class:hover:opacity-100={!locallyActive}
+                title={language.alwaysActiveInChat}
+                aria-label={language.alwaysActiveInChat}
+                aria-pressed={locallyActive}
+                onclick={() => toggleLocalActive(!locallyActive, value)}
+            >
+                <BookCopyIcon size={20} />
+            </button>
+        {/if}
         <button
-            class="mr-1"
+            class="mr-1 cursor-pointer"
             class:text-textcolor2={!value.alwaysActive}
             class:text-textcolor={value.alwaysActive}
             onclick={async () => {
@@ -166,9 +187,6 @@ import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIco
             if (shouldRemove) {
                 const secondConfirm = await alertConfirm(language.removeConfirm + (value.comment || 'Unnamed Folder'));
                 if (secondConfirm) {
-                    if (!open) {
-                        onClose();
-                    }
                     deactivateLocally(value);
                     onRemove();
                 }
@@ -184,9 +202,6 @@ import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIco
         <button class="valuer" onclick={async () => {
             const d = await alertConfirm(language.removeConfirm + getParentLoreName(value))
             if(d){
-                if(!open){
-                    onClose()
-                }
                 onRemove()
             }
         }}>

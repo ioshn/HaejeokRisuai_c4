@@ -2458,8 +2458,7 @@ annotation {
 
 .theme-windows-fluent .rs-segmented-control,
 .theme-windows-fluent .rs-sidebar-mode-tabs,
-.theme-windows-fluent .rs-charconfig-tabs,
-.theme-windows-fluent .rs-sidebar-panel .flex:has(> button.flex-1) {
+.theme-windows-fluent .rs-charconfig-tabs {
   position: static !important;
   bottom: auto !important;
   border: 1px solid var(--fluent-card-stroke) !important;
@@ -2478,8 +2477,7 @@ annotation {
 
 .theme-windows-fluent .rs-segmented-control button,
 .theme-windows-fluent .rs-sidebar-mode-tabs button,
-.theme-windows-fluent .rs-charconfig-tabs button,
-.theme-windows-fluent .rs-sidebar-panel .flex:has(> button.flex-1) > button {
+.theme-windows-fluent .rs-charconfig-tabs button {
   border: none !important;
   border-left: none !important;
   border-right: none !important;
@@ -2511,25 +2509,13 @@ annotation {
 .theme-windows-fluent .rs-sidebar-mode-tabs button:focus,
 .theme-windows-fluent .rs-sidebar-mode-tabs button:focus-visible,
 .theme-windows-fluent .rs-charconfig-tabs button:focus,
-.theme-windows-fluent .rs-charconfig-tabs button:focus-visible,
-.theme-windows-fluent
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button:focus,
-.theme-windows-fluent
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button:focus-visible {
+.theme-windows-fluent .rs-charconfig-tabs button:focus-visible {
   outline: none !important;
 }
 
 /* Inactive tabs */
 .theme-windows-fluent .rs-segmented-control button:not(.bg-selected),
 .theme-windows-fluent .rs-charconfig-tabs button:not(.bg-selected),
-.theme-windows-fluent
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button:not(.bg-selected),
 .theme-windows-fluent .rs-sidebar-mode-tabs button.text-textcolor2 {
   background-color: transparent !important;
   color: var(--risu-theme-textcolor2) !important;
@@ -2537,10 +2523,6 @@ annotation {
 
 .theme-windows-fluent .rs-segmented-control button:not(.bg-selected):hover,
 .theme-windows-fluent .rs-charconfig-tabs button:not(.bg-selected):hover,
-.theme-windows-fluent
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button:not(.bg-selected):hover,
 .theme-windows-fluent .rs-sidebar-mode-tabs button.text-textcolor2:hover {
   background-color: var(--fluent-subtle-fill-secondary) !important;
   color: var(--risu-theme-textcolor) !important;
@@ -2553,10 +2535,6 @@ annotation {
 .theme-windows-fluent.theme-windows-fluent-light
   .rs-charconfig-tabs
   button.bg-selected,
-.theme-windows-fluent.theme-windows-fluent-light
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button.bg-selected,
 .theme-windows-fluent.theme-windows-fluent-light
   .rs-sidebar-mode-tabs
   button:not(.text-textcolor2) {
@@ -2581,14 +2559,6 @@ annotation {
 .theme-windows-fluent:not(.theme-windows-fluent-light)
   .rs-charconfig-tabs
   button.bg-selected,
-.theme-windows-fluent.theme-windows-fluent-dark
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button.bg-selected,
-.theme-windows-fluent:not(.theme-windows-fluent-light)
-  .rs-sidebar-panel
-  .flex:has(> button.flex-1)
-  > button.bg-selected,
 .theme-windows-fluent.theme-windows-fluent-dark
   .rs-sidebar-mode-tabs
   button:not(.text-textcolor2),

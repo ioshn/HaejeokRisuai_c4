@@ -155,7 +155,7 @@ export async function prepareModernOpenAIRequest(
   const modelDeepSeekEffort = arg.modelInfo.flags.includes(
     LLMFlags.deepSeekThinkingToggle,
   )
-    ? getModelReasoningEffort(aiModel, arg.modelInfo)
+    ? getModelReasoningEffort(aiModel, arg.modelInfo, arg.mode)
     : undefined;
   const hasTools = Boolean(arg.tools && arg.tools.length > 0);
   const postPolicies = applyOpenAIPostParameterBodyPolicies(body, {
@@ -257,7 +257,7 @@ export async function prepareModernOpenAIRequest(
     getAdditionalParameters(aiModel, arg.modelInfo),
   );
   if (!arg.modelInfo.flags.includes(LLMFlags.deepSeekThinkingToggle)) {
-    body = applyModelReasoningEffort(body, aiModel, arg.modelInfo);
+    body = applyModelReasoningEffort(body, aiModel, arg.modelInfo, undefined, arg.mode);
   }
   if (!arg.useStreaming) body.stream = false;
 

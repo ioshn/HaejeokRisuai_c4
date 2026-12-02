@@ -309,6 +309,9 @@ export function normalizeFeatureDatabaseSettings(data: Database): void {
   data.OaiCompAPIKeys ??= {};
   data.modelAdditionalParams ??= {};
   data.modelReasoningEffort ??= {};
+  data.roleCustomFlagOverrides ??= { main: {}, sub: {} };
+  data.roleCustomFlagOverrides.main ??= {};
+  data.roleCustomFlagOverrides.sub ??= {};
   normalizeHypaV3Presets(data);
   normalizeTranslatorPresetState(data);
   migrateAntiClaudeOverload(data);

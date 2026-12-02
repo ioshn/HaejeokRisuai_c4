@@ -340,7 +340,7 @@ function buildGoogleSafetySettings(
   // Preserve legacy callers; preset-aware requests always pass settings, even {}.
   const hasPresetSettings = options.settings !== undefined;
   const defaultThreshold =
-    hasPresetSettings || options.blockOff ? "OFF" : "BLOCK_NONE";
+    options.blockOff || hasPresetSettings ? "OFF" : "BLOCK_NONE";
   return GOOGLE_SAFETY_CATEGORIES.filter(
     (category) =>
       (category !== "HARM_CATEGORY_CIVIC_INTEGRITY" ||
@@ -348,7 +348,9 @@ function buildGoogleSafetySettings(
       (category !== "HARM_CATEGORY_JAILBREAK" || hasPresetSettings),
   ).map((category) => ({
     category,
-    threshold: options.settings?.[category] ?? defaultThreshold,
+    threshold: options.blockOff
+      ? "OFF"
+      : (options.settings?.[category] ?? defaultThreshold),
   }));
 }
 

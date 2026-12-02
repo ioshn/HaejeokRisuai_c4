@@ -35,7 +35,7 @@
     }
 </script>
 
-<div class="text-[11px] text-textcolor2 mt-2 px-1">{language.personaBindingLabel}</div>
+<div class="text-[11px] text-textcolor2 mt-2 px-1 shrink-0">{language.personaBindingLabel}</div>
 <button
     type="button"
     class={`${bindButtonClass} w-full justify-start ${boundPersona ? bindSetClass : bindUnsetClass}`}

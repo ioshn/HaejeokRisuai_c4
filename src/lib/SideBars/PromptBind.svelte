@@ -40,7 +40,7 @@
     }
 </script>
 
-<div class="text-[11px] text-textcolor2 mt-2 px-1">{language.promptBindingLabel}</div>
+<div class="text-[11px] text-textcolor2 mt-2 px-1 shrink-0">{language.promptBindingLabel}</div>
 <button
     type="button"
     class={`${bindButtonClass} w-full justify-start ${boundPreset ? bindSetClass : bindUnsetClass}`}
