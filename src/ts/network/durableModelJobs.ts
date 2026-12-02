@@ -113,8 +113,10 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 const MAX_REATTACH_ATTEMPTS = 5;
 const MAX_NO_PROGRESS_REATTACHES = 3;
-const STREAM_STALL_CHECK_MS = 12_000;
-const STREAM_MAX_SILENT_REFRESH_MS = 45_000;
+const STREAM_STALL_CHECK_MS = 10_000;
+const STREAM_MAX_SILENT_REFRESH_MS = 35_000;
+const JOB_STATUS_FETCH_TIMEOUT_MS = 8_000;
+const REATTACH_HEADERS_TIMEOUT_MS = 15_000;
 
 export interface DurableModelJobFetchArgs {
   body: string;
@@ -347,30 +349,43 @@ export async function fetchViaDurableModelJob(
     ) {
       return false;
     }
+    const previousController = streamAbortController;
+    const previousReader = reader;
     try {
-      streamAbortController.abort();
+      previousController.abort();
     } catch {}
-    try {
-      await reader.cancel();
-    } catch {}
+    // Fire-and-forget: awaiting cancel() on a half-open socket can hang forever.
+    void previousReader.cancel().catch(() => {});
+
     for (let attempt = 0; attempt < MAX_REATTACH_ATTEMPTS; attempt++) {
+      let headerTimer: ReturnType<typeof setTimeout> | null = null;
       try {
         if (attempt > 0 || !options.immediateFirstTry) {
           await sleepAbortable(500 * 2 ** Math.max(0, attempt));
         }
         if (arg.signal?.aborted) return false;
-        streamAbortController = new AbortController();
+        const attemptController = new AbortController();
+        streamAbortController = attemptController;
         if (arg.signal?.aborted) {
-          streamAbortController.abort();
+          attemptController.abort();
           return false;
         }
-        const response = await fetch(
-          `/api/model-jobs/${encodeURIComponent(jobId)}/stream`,
-          {
-            headers: await authHeaders(),
-            signal: streamAbortController.signal,
-          },
-        );
+        headerTimer = setTimeout(() => {
+          attemptController.abort();
+        }, REATTACH_HEADERS_TIMEOUT_MS);
+        const requestedOffset = deliveredBytes;
+        const streamUrl =
+          requestedOffset > 0
+            ? `/api/model-jobs/${encodeURIComponent(jobId)}/stream?offset=${requestedOffset}`
+            : `/api/model-jobs/${encodeURIComponent(jobId)}/stream`;
+        const response = await fetch(streamUrl, {
+          headers: await authHeaders(),
+          signal: attemptController.signal,
+        });
+        if (headerTimer !== null) {
+          clearTimeout(headerTimer);
+          headerTimer = null;
+        }
         if (response.status === 404) return false;
         if (!response.ok || !response.body) {
           void response.body?.cancel().catch(() => {});
@@ -383,12 +398,24 @@ export async function fetchViaDurableModelJob(
           void response.body?.cancel().catch(() => {});
           continue;
         }
+        const serverOffsetHeader = response.headers.get("x-model-job-offset");
+        const serverOffset =
+          serverOffsetHeader !== null && serverOffsetHeader.trim() !== ""
+            ? Number(serverOffsetHeader)
+            : 0;
+        const effectiveStart =
+          Number.isFinite(serverOffset) &&
+          serverOffset >= 0 &&
+          serverOffset <= deliveredBytes
+            ? Math.floor(serverOffset)
+            : 0;
         reader = response.body.getReader();
-        skipBytes = deliveredBytes;
+        skipBytes = deliveredBytes - effectiveStart;
         progressedSinceAttach = false;
         lastStreamActivityAt = Date.now();
         return true;
       } catch {
+        if (headerTimer !== null) clearTimeout(headerTimer);
         if (arg.signal?.aborted) return false;
       }
     }
@@ -399,16 +426,27 @@ export async function fetchViaDurableModelJob(
     DurableModelJobRecord,
     "status" | "error" | "bytes"
   > | null> => {
+    const statusController = new AbortController();
+    const onParentAbort = () => statusController.abort();
+    arg.signal?.addEventListener("abort", onParentAbort, { once: true });
+    const timer = setTimeout(
+      () => statusController.abort(),
+      JOB_STATUS_FETCH_TIMEOUT_MS,
+    );
     try {
       const response = await fetch(
         `/api/model-jobs/${encodeURIComponent(jobId)}`,
         {
           headers: await authHeaders(),
+          signal: statusController.signal,
         },
       );
       return response.ok ? await response.json() : null;
     } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
+      arg.signal?.removeEventListener("abort", onParentAbort);
     }
   };
 
