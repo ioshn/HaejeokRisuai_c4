@@ -1,7 +1,7 @@
 <script lang="ts">
 
-  import { presetStore } from "src/ts/stores/domain/presetStore.svelte";
-import { ArrowLeft, PlusIcon, TrashIcon, ChevronsUpDown, ChevronDown } from "@lucide/svelte";
+    import { presetStore } from "src/ts/stores/domain/presetStore.svelte";
+    import { ArrowLeft, PlusIcon, ChevronsUpDown, ChevronDown } from "@lucide/svelte";
     import { language } from "src/lang";
     import PromptDataItem from "src/lib/UI/PromptDataItem.svelte";
     import { tokenizePreset, type PromptItem } from "src/ts/process/prompt";
@@ -15,8 +15,6 @@ import { ArrowLeft, PlusIcon, TrashIcon, ChevronsUpDown, ChevronDown } from "@lu
     import TextAreaInput from "src/lib/UI/GUI/TextAreaInput.svelte";
     import SelectInput from "src/lib/UI/GUI/SelectInput.svelte";
     import OptionInput from "src/lib/UI/GUI/OptionInput.svelte";
-    import Accordion from "src/lib/UI/Accordion.svelte";
-    import ModelList from "src/lib/UI/ModelList.svelte";
     import { onDestroy, onMount } from "svelte";
     import {defaultAutoSuggestPrompt} from "../../../ts/storage/presets/defaultPrompts";
     import AuxModelSelectors from './Model/AuxModelSelectors.svelte'
@@ -365,47 +363,5 @@ import { ArrowLeft, PlusIcon, TrashIcon, ChevronsUpDown, ChevronDown } from "@lu
     {#if !settingsStore.state.auxModelUnderModelSettings}
         <AuxModelSelectors />
     {/if}
-
-    {#snippet fallbackModelList(arg:'model'|'memory'|'translate'|'emotion'|'otherAx')}
-        {#each presetStore.state.fallbackModels[arg] as model, i}
-            <span class="text-textcolor mt-4">
-                {language.model} {i + 1}
-            </span>
-            <ModelList bind:value={presetStore.state.fallbackModels[arg][i]} blankable />
-        {/each}
-        <div class="flex gap-2">
-            <button class="bg-selected text-textcolor p-2 rounded-md" onclick={() => {
-                let value = presetStore.state.fallbackModels[arg] ?? []
-                value.push('')
-                presetStore.state.fallbackModels[arg] = value
-            }}><PlusIcon /></button>
-            <button class="bg-red-500 text-white p-2 rounded-md" onclick={() => {
-                let value = presetStore.state.fallbackModels[arg] ?? []
-                value.pop()
-                presetStore.state.fallbackModels[arg] = value
-            }}><TrashIcon /></button>
-        </div>
-    {/snippet}
-
-    <Accordion name={language.fallbackModel} styled>
-        <Check bind:check={presetStore.state.fallbackWhenBlankResponse} name={language.fallbackWhenBlankResponse} className="mt-4"/>
-        <Check bind:check={settingsStore.state.doNotChangeFallbackModels} name={language.doNotChangeFallbackModels} className="mt-4"/>
-
-        <Accordion name={language.model} styled>
-            {@render fallbackModelList('model')}
-        </Accordion>
-        <Accordion name={"Memory"} styled>
-            {@render fallbackModelList('memory')}
-        </Accordion>
-        <Accordion name={"Translations"} styled>
-            {@render fallbackModelList('translate')}
-        </Accordion>
-        <Accordion name={"Emotion"} styled>
-            {@render fallbackModelList('emotion')}
-        </Accordion>
-        <Accordion name={"OtherAx"} styled>
-            {@render fallbackModelList('otherAx')}
-        </Accordion>
-    </Accordion>
 
 {/if}

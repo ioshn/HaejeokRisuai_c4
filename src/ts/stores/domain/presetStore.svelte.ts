@@ -7,6 +7,7 @@ import {
   createActivePresetSnapshot,
   createPresetSettingsState,
   applyPresetSettings,
+  getMainAndSubModelSettings,
   getSeparateModelSettings,
   defaultPresetApplyPolicy,
   type PresetApplyPolicy,
@@ -182,6 +183,7 @@ class PresetStore
       ? snapshotFingerprint({
           state,
           metadata,
+          doNotChangeMainAndSubModels: policy.doNotChangeMainAndSubModels,
           doNotChangeSeperateModels: policy.doNotChangeSeperateModels,
         })
       : "";
@@ -191,18 +193,37 @@ class PresetStore
     state: PresetState,
     policy: PresetApplyPolicy,
   ): SqlSettingUpsert[] {
-    return policy.doNotChangeSeperateModels
-      ? Object.entries(getSeparateModelSettings(state)).map(([key, value]) => ({
-          key,
-          value: safeStructuredClone(value),
-        }))
-      : [];
+    const upserts: SqlSettingUpsert[] = [];
+    if (policy.doNotChangeMainAndSubModels) {
+      for (const [key, value] of Object.entries(
+        getMainAndSubModelSettings(state),
+      )) {
+        if (value !== undefined) {
+          upserts.push({ key, value: safeStructuredClone(value) });
+        }
+      }
+    }
+    if (policy.doNotChangeSeperateModels) {
+      for (const [key, value] of Object.entries(
+        getSeparateModelSettings(state),
+      )) {
+        upserts.push({ key, value: safeStructuredClone(value) });
+      }
+    }
+    return upserts;
   }
 
   /** Restore SQL's split document/root representation; no transition policy. */
   private async restorePresetState(preset: botPreset): Promise<PresetState> {
     const input = { ...preset };
-    if (this.policyProvider().doNotChangeSeperateModels) {
+    const policy = this.policyProvider();
+    if (policy.doNotChangeMainAndSubModels) {
+      for (const key of Object.keys(getMainAndSubModelSettings(preset))) {
+        const value = await this.storage!.loadSettingKey(key);
+        if (value !== undefined) Object.assign(input, { [key]: value });
+      }
+    }
+    if (policy.doNotChangeSeperateModels) {
       for (const key of Object.keys(getSeparateModelSettings(preset))) {
         const value = await this.storage!.loadSettingKey(key);
         if (value !== undefined) Object.assign(input, { [key]: value });
@@ -473,11 +494,15 @@ class PresetStore
     try {
       const preset = await this.load(id);
       const state = nextState ?? (await this.restorePresetState(preset));
-      if (persist)
+      if (persist) {
+        const policy = this.policyProvider();
+        const rootUpserts = nextState
+          ? this.separateModelUpserts(state, policy)
+          : [];
         await commitSqlChanges(this.storage, {
           baseRevision: this.storage.getRevision(),
           action: "preset:activate",
-          root: { upserts: [], deletes: [] },
+          root: { upserts: rootUpserts, deletes: [] },
           presets: { upserts: [], deletes: [], activeId: id },
           characters: [],
           chats: [],
@@ -485,6 +510,7 @@ class PresetStore
           messages: [],
           messageManifests: [],
         });
+      }
       this.installActivePreset(preset, state);
       this.activeStatus = "ready";
     } catch (error) {

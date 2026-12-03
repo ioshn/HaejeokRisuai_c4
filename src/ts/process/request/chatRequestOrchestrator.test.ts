@@ -229,7 +229,7 @@ describe("requestChatData", () => {
     );
   });
 
-  it("reads fallback models from the active preset", async () => {
+  it("disables fallback models and calls the active/bound model directly", async () => {
     const response = await requestChatData(
       {
         currentChar: {},
@@ -242,10 +242,10 @@ describe("requestChatData", () => {
     expect(response).toEqual({ type: "success", result: "ok" });
     expect(mocks.executeChatRequestFallbacks).toHaveBeenCalledWith(
       {
-        fallbackModels: ["fallback-model", ""],
+        fallbackModels: [""],
         requestRetries: 2,
         antiServerOverloads: true,
-        fallbackWhenBlankResponse: true,
+        fallbackWhenBlankResponse: false,
         bannedCharacterSets: ["Hangul"],
       },
       expect.any(Object),

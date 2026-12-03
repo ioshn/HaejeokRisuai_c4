@@ -20,16 +20,19 @@
     // The picker's top row ("default", index -1) unbinds; any persona binds.
     function openPicker() {
         personaSelectCallback.set((index) => {
-            const chat = characterStore.getCurrentChat()
+            const character = characterStore.characters[$selectedCharID]
+            const chat = character?.chats?.[character.chatPage] ?? characterStore.getCurrentChat()
             if (!chat) return
             if (index < 0) {
                 chat.bindedPersona = ''
+                if (chat.id) characterStore.markChatDirty(chat.id)
                 return
             }
             const persona = personaStore.list[index]
             if (!persona) return
             if (!persona.id) persona.id = v4()
             chat.bindedPersona = persona.id
+            if (chat.id) characterStore.markChatDirty(chat.id)
         })
         openPersonaList.set(true)
     }

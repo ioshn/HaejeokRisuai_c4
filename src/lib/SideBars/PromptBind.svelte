@@ -25,15 +25,18 @@
     // becomes the active preset right away.
     function openPicker() {
         presetSelectCallback.set((index) => {
-            const chat = characterStore.getCurrentChat()
+            const character = characterStore.characters[$selectedCharID]
+            const chat = character?.chats?.[character.chatPage] ?? characterStore.getCurrentChat()
             if (!chat) return
             if (index < 0) {
                 chat.bindedBotPreset = ''
+                if (chat.id) characterStore.markChatDirty(chat.id)
                 return
             }
             const preset = presetStore.summaries[index]
             if (!preset) return
             chat.bindedBotPreset = preset.id
+            if (chat.id) characterStore.markChatDirty(chat.id)
             void changeToPreset(index)
         })
         openPresetList.set(true)

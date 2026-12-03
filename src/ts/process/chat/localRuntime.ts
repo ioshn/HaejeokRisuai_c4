@@ -9,11 +9,14 @@ import {
   unregisterDurableGenerationContext,
 } from "../../network/durableModelJobs";
 import { getGenerationModelString } from "../models/modelString";
+import { resolveChatBoundModel } from "../request/chatModelBinding";
 import { requestChatData } from "../request/chatRequestOrchestrator";
 import type { ChatGenerationRuntime } from "@risuai/chat-core/generation.ts";
+import type { Chat } from "../../storage/database/schema";
 
 export function createLocalChatGenerationRuntime(
   tokenizer: ChatTokenizer,
+  chat?: Pick<Chat, "modelBinding"> | null,
 ): ChatGenerationRuntime<character, ChatModelResponse> {
   return {
     tokenizeChatsDetailed: (chats) => tokenizer.tokenizeChatsDetailed(chats),
@@ -23,7 +26,8 @@ export function createLocalChatGenerationRuntime(
       rememberToolUsage: settingsStore.state.rememberToolUsage,
     }),
     createGenerationId: v4,
-    getGenerationModel: getGenerationModelString,
+    getGenerationModel: (model?: string) =>
+      getGenerationModelString(model ?? resolveChatBoundModel(chat, "model")),
     requestModel: (request, signal) =>
       requestChatData(request, "model", signal),
     registerGenerationContext: registerDurableGenerationContext,
