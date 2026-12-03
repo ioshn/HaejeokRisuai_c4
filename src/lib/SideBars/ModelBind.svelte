@@ -30,33 +30,51 @@
     const inherit = (id: string | undefined) => `${language.bindingInherit} (${modelName(id)})`
     const slotClass = (value: string | undefined) =>
         `${bindButtonClass} w-full justify-start ${value ? bindSetClass : bindUnsetClass}`
+    let defaultMainLabel = $derived(inherit(presetStore.state.aiModel))
+    let defaultSubLabel = $derived(inherit(presetStore.state.subModel))
+
+    // Chat switches should not persist a chat row by themselves. The new
+    // active chat becomes the comparison baseline; only later metadata
+    // changes to that same chat are committed.
+    function activeChatTarget() {
+        const character = characterStore.characters[$selectedCharID]
+        return character?.chats?.[character.chatPage] ?? characterStore.getCurrentChat()
+    }
 
     function ensureBinding() {
-        const chat = characterStore.getCurrentChat()
+        const chat = activeChatTarget()
         if (!chat) return null
         chat.modelBinding ??= emptyChatModelBinding(presetStore.state.seperateModelsForAxModels ?? false)
         chat.modelBinding.aux ??= emptyChatModelBinding().aux
-        return chat.modelBinding
+        return chat
     }
 
     function setSlot(slot: 'main' | 'sub', value: string) {
-        const binding = ensureBinding()
-        if (binding) binding[slot] = value
+        const chat = ensureBinding()
+        if (!chat?.modelBinding) return
+        chat.modelBinding[slot] = value
+        if (chat.id) characterStore.markChatDirty(chat.id)
     }
 
     function setAuxSlot(task: ChatAuxModelTask, value: string) {
-        const binding = ensureBinding()
-        if (binding) binding.aux[task] = value
+        const chat = ensureBinding()
+        if (!chat?.modelBinding) return
+        chat.modelBinding.aux[task] = value
+        if (chat.id) characterStore.markChatDirty(chat.id)
     }
 
     function setSeparateAux(on: boolean) {
-        const binding = ensureBinding()
-        if (binding) binding.separateAux = on
+        const chat = ensureBinding()
+        if (!chat?.modelBinding) return
+        chat.modelBinding.separateAux = on
+        if (chat.id) characterStore.markChatDirty(chat.id)
     }
 
     function unbind() {
-        const chat = characterStore.getCurrentChat()
-        if (chat) chat.modelBinding = undefined
+        const chat = activeChatTarget()
+        if (!chat) return
+        chat.modelBinding = undefined
+        if (chat.id) characterStore.markChatDirty(chat.id)
     }
 
     async function saveAsDefault() {
@@ -76,10 +94,10 @@
 <div class="flex flex-col gap-1 mt-2 shrink-0">
     <div class="text-[11px] text-textcolor2 px-1">{language.modelBindingTitle}</div>
     {#key currentChat?.id}
-        <ModelList triggerClass={slotClass(shown.main)} blankable value={shown.main} noneText={inherit(presetStore.state.aiModel)} onChange={(v) => setSlot('main', v)} />
+        <ModelList triggerClass={slotClass(shown.main)} blankable value={shown.main} noneText={defaultMainLabel} onChange={(v) => setSlot('main', v)} />
         <div class="flex gap-1 items-stretch">
             <div class="flex-1 min-w-0">
-                <ModelList triggerClass={slotClass(shown.sub)} blankable value={shown.sub} noneText={inherit(presetStore.state.subModel)} onChange={(v) => setSlot('sub', v)} />
+                <ModelList triggerClass={slotClass(shown.sub)} blankable value={shown.sub} noneText={defaultSubLabel} onChange={(v) => setSlot('sub', v)} />
             </div>
             <button type="button" class={bindIconButtonClass} title={language.seperateModelsForAxModels} onclick={() => { auxExpanded = !auxExpanded }}>
                 <ChevronDownIcon size={16} class={`transition-transform${auxExpanded ? ' rotate-180' : ''}`} />

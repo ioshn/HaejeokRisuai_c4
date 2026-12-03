@@ -382,8 +382,9 @@
           const confirm = await alertConfirm(
             language.doYouWantToUnbindCurrentPersona,
           );
-          if (confirm) return;
+          if (!confirm) return;
           chat.bindedPersona = "";
+          if (chat.id) characterStore.markChatDirty(chat.id);
           alertNormal(language.personaUnbindedSuccess);
         } else {
           const confirm = await alertConfirm(
@@ -398,6 +399,7 @@
           if (!currentPersona.id) currentPersona.id = v4();
 
           chat.bindedPersona = currentPersona.id;
+          if (chat.id) characterStore.markChatDirty(chat.id);
           alertNormal(language.personaBindedSuccess);
         }
         break;

@@ -1,4 +1,3 @@
-import { presetStore } from "src/ts/stores/domain/presetStore.svelte";
 import { settingsStore } from "src/ts/stores/domain/settingsStore.svelte";
 import { executeChatRequestFallbacks } from "@risuai/chat-core/requestLoop.ts";
 import { risuEscape, risuUnescape } from "../../parser/parser.svelte";
@@ -27,9 +26,9 @@ export async function requestChatData(
   abortSignal: AbortSignal = null,
 ): Promise<requestDataResponse> {
   const db = settingsStore.state;
-  const fallBackModels: string[] = safeStructuredClone(
-    presetStore.state.fallbackModels?.[model] ?? [],
-  );
+  // Fallback models are intentionally disabled: always call the active/bound
+  // model directly (retry policy still applies via executeChatRequestFallbacks).
+  const fallBackModels: string[] = [""];
   const requestCharacter = arg.currentChar ?? characterStore.currentCharacter;
   const requestChat = arg.triggerTarget
     ? resolveChatTarget(arg.triggerTarget)?.chat
@@ -52,7 +51,6 @@ export async function requestChatData(
         }))
       : [];
   const tools = arg.tools ?? (await getTools(requestCharacter));
-  fallBackModels.push("");
 
   if (arg.escape) {
     arg.useStreaming = false;
@@ -69,7 +67,7 @@ export async function requestChatData(
       fallbackModels: fallBackModels,
       requestRetries: db.requestRetrys,
       antiServerOverloads: db.antiServerOverloads,
-      fallbackWhenBlankResponse: presetStore.state.fallbackWhenBlankResponse,
+      fallbackWhenBlankResponse: false,
       bannedCharacterSets: db.banCharacterset,
     },
     {
@@ -156,6 +154,10 @@ export async function requestChatData(
           for (const replacer of pluginV2.replacerafterRequest) {
             response.result = await replacer(response.result, model);
           }
+        }
+
+        if (selectedModel && !response.model) {
+          response.model = selectedModel;
         }
 
         return response;

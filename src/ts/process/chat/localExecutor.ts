@@ -149,7 +149,7 @@ export class LocalChatExecutor implements ChatExecutor {
     if (!prompt.ok) return false;
     currentChat = prompt.currentChat;
 
-    const runtime = createLocalChatGenerationRuntime(tokenizer);
+    const runtime = createLocalChatGenerationRuntime(tokenizer, currentChat);
     const plan =
       (await tryCreateNodeChatGenerationPlan({
         formated: prompt.formated,

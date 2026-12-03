@@ -545,7 +545,10 @@
         {#if modelTab === 'main'}
             <!-- Main Model Inline Browser & Quick Options -->
             <div class="flex flex-col gap-3">
-                <ModelBrowser bind:value={presetStore.state.aiModel} />
+                <ModelBrowser
+                    value={presetStore.state.aiModel}
+                    onChange={(v) => { presetStore.state.aiModel = v; }}
+                />
 
                 <!-- Main Model Options (Bottom) -->
                 <div class="flex flex-col gap-2.5 pt-3 border-t border-darkborderc/60">
@@ -578,7 +581,11 @@
                 </div>
 
                 {#if !presetStore.state.seperateModelsForAxModels}
-                    <ModelBrowser bind:value={presetStore.state.subModel} blankable />
+                    <ModelBrowser
+                        value={presetStore.state.subModel}
+                        onChange={(v) => { presetStore.state.subModel = v; }}
+                        blankable
+                    />
                 {:else}
                     <div class="flex items-center mb-1">
                         <Check bind:check={settingsStore.state.doNotChangeSeperateModels} name={language.doNotChangeSeperateModels} />
@@ -614,13 +621,29 @@
 
                     <!-- Inline Browser for current aux sub-tab -->
                     {#if auxSubTab === 'memory'}
-                        <ModelBrowser bind:value={presetStore.state.seperateModels.memory} blankable />
+                        <ModelBrowser
+                            value={presetStore.state.seperateModels.memory}
+                            onChange={(v) => { presetStore.state.seperateModels.memory = v; }}
+                            blankable
+                        />
                     {:else if auxSubTab === 'translate'}
-                        <ModelBrowser bind:value={presetStore.state.seperateModels.translate} blankable />
+                        <ModelBrowser
+                            value={presetStore.state.seperateModels.translate}
+                            onChange={(v) => { presetStore.state.seperateModels.translate = v; }}
+                            blankable
+                        />
                     {:else if auxSubTab === 'emotion'}
-                        <ModelBrowser bind:value={presetStore.state.seperateModels.emotion} blankable />
+                        <ModelBrowser
+                            value={presetStore.state.seperateModels.emotion}
+                            onChange={(v) => { presetStore.state.seperateModels.emotion = v; }}
+                            blankable
+                        />
                     {:else if auxSubTab === 'otherAx'}
-                        <ModelBrowser bind:value={presetStore.state.seperateModels.otherAx} blankable />
+                        <ModelBrowser
+                            value={presetStore.state.seperateModels.otherAx}
+                            onChange={(v) => { presetStore.state.seperateModels.otherAx = v; }}
+                            blankable
+                        />
                     {/if}
                 {/if}
             </div>

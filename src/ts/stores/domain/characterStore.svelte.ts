@@ -1641,13 +1641,32 @@ class CharacterStore
             (chat.scriptstate !== undefined ||
               chat.GLGlobalVariables !== undefined ||
               chat.useLocallySetGlobalVariables !== undefined);
+          const deferredBindingEdit =
+            chat.detailsLoaded === false &&
+            (chat.modelBinding !== undefined ||
+              chat.bindedBotPreset !== undefined ||
+              chat.bindedPersona !== undefined);
           const currentVariableState = {
             scriptstate: chat.scriptstate,
             GLGlobalVariables: chat.GLGlobalVariables,
             useLocallySetGlobalVariables: chat.useLocallySetGlobalVariables,
           } satisfies ChatVariableState;
+          const currentBindingState = {
+            modelBinding: chat.modelBinding,
+            bindedBotPreset: chat.bindedBotPreset,
+            bindedPersona: chat.bindedPersona,
+          };
           Object.assign(chat, fullChat);
           mergeLoadedChatVariables(chat, fullChat, currentVariableState);
+          if (currentBindingState.modelBinding !== undefined) {
+            chat.modelBinding = currentBindingState.modelBinding;
+          }
+          if (currentBindingState.bindedBotPreset !== undefined) {
+            chat.bindedBotPreset = currentBindingState.bindedBotPreset;
+          }
+          if (currentBindingState.bindedPersona !== undefined) {
+            chat.bindedPersona = currentBindingState.bindedPersona;
+          }
           chat.messagesLoaded = true;
           chat.messageOffset ??= 0;
           chat.messageTotal ??= chat.message.length;
@@ -1661,7 +1680,7 @@ class CharacterStore
           if (char && this.characters[this.selectedId] === char) {
             this.observeActive();
           }
-          if (deferredVariableEdit) {
+          if (deferredVariableEdit || deferredBindingEdit) {
             this.dirtyChats.add(chatId);
             this.scheduleCommit();
           }
