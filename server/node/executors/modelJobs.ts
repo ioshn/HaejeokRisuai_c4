@@ -62,7 +62,7 @@ interface UpstreamRequestArg {
 interface UpstreamResponse {
   status: number;
   headers: Record<string, string | string[] | undefined>;
-  body: Readable;
+  body: http.IncomingMessage;
 }
 
 /** Result shape for createJob. / 잡 생성 결과 형태입니다. */
@@ -440,6 +440,9 @@ export function createModelJobManager({
         const error = new Error("Model job aborted");
         error.name = "AbortError";
         throw error;
+      }
+      if (!upstream.body.complete) {
+        throw new Error("Upstream stream closed prematurely");
       }
     } catch (error) {
       failure = error as Error;

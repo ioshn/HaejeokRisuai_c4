@@ -387,6 +387,14 @@ export async function fetchViaDurableModelJob(
           headerTimer = null;
         }
         if (response.status === 404) return false;
+        const jobStatusHeader = response.headers.get("x-model-job-status");
+        if (
+          !response.ok &&
+          (jobStatusHeader === "failed" || jobStatusHeader === "aborted")
+        ) {
+          void response.body?.cancel().catch(() => {});
+          return false;
+        }
         if (!response.ok || !response.body) {
           void response.body?.cancel().catch(() => {});
           continue;
@@ -466,6 +474,10 @@ export async function fetchViaDurableModelJob(
   const readNextWithStallGuard = async (): Promise<
     | { kind: "result"; read: ReadableStreamReadResult<Uint8Array> }
     | { kind: "reattach"; immediate: boolean; countNoProgress: boolean }
+    | {
+        kind: "terminal";
+        job: Pick<DurableModelJobRecord, "status" | "error" | "bytes">;
+      }
   > => {
     while (true) {
       if (activeReadReader !== reader || !activeReadPromise) {
@@ -506,6 +518,12 @@ export async function fetchViaDurableModelJob(
           job.status === "failed" ||
           job.status === "aborted");
 
+      if (serverTerminal && !serverAhead) {
+        void pendingRead.catch(() => {});
+        activeReadPromise = null;
+        return { kind: "terminal", job };
+      }
+
       if (serverAhead || serverTerminal) {
         void pendingRead.catch(() => {});
         activeReadPromise = null;
@@ -534,6 +552,28 @@ export async function fetchViaDurableModelJob(
         let read: ReadableStreamReadResult<Uint8Array>;
         try {
           const outcome = await readNextWithStallGuard();
+          if (outcome.kind === "terminal") {
+            const previousController = streamAbortController;
+            const previousReader = reader;
+            try {
+              previousController.abort();
+            } catch {}
+            void previousReader.cancel().catch(() => {});
+            detachAllAborts();
+            releaseOwnership();
+            if (outcome.job.status === "done") {
+              controller.close();
+              claimJob();
+              return;
+            }
+            if (outcome.job.status === "failed") claimJob();
+            controller.error(
+              new Error(
+                outcome.job.error ?? `Model job ${outcome.job.status}.`,
+              ),
+            );
+            return;
+          }
           if (outcome.kind === "reattach") {
             if (
               await reattach({

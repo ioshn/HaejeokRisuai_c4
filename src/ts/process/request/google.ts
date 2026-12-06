@@ -1008,6 +1008,18 @@ function getTranStream(args: {
         continue;
       }
 
+      if (jsonData?.error) {
+        const errMsg =
+          typeof jsonData.error === "string"
+            ? jsonData.error
+            : typeof jsonData.error?.message === "string"
+              ? jsonData.error.message
+              : JSON.stringify(jsonData.error);
+        done = true;
+        control.error(new Error(errMsg));
+        return;
+      }
+
       hasNewData = true;
 
       if (jsonData.candidates?.[0]?.content?.parts) {
@@ -1108,6 +1120,7 @@ function wrapToolStream(
       let prefix = "";
       let lastValue = initStreamState();
 
+      try {
       while (true) {
         let { done, value } = await reader.read();
 
@@ -1358,6 +1371,9 @@ function wrapToolStream(
               content,
           });
         }
+      }
+      } catch (err) {
+        controller.error(err);
       }
     },
   });

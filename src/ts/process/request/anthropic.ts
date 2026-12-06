@@ -927,7 +927,11 @@ async function requestClaudeHTTP(
               "0": text,
             });
           } catch (error) {
-            await sleep(1);
+            if (!arg?.abortSignal?.aborted) {
+              controller.error(error);
+              return;
+            }
+            break;
           }
         }
         if (thinking) {
