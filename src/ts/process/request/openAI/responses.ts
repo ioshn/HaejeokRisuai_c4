@@ -1035,6 +1035,7 @@ function wrapResponsesToolStream(
       let prefix = "";
       let lastValue: StreamResponseChunk = { "0": "" };
 
+      try {
       while (true) {
         const { done, value } = await reader.read();
         if (!done) {
@@ -1110,6 +1111,9 @@ function wrapResponsesToolStream(
         void resRec.body.pipeTo(transtream.writable).catch(() => {});
         reader = transtream.readable.getReader();
         lastValue = { "0": "" };
+      }
+      } catch (err) {
+        controller.error(err);
       }
     },
   });
