@@ -142,6 +142,8 @@ jobs:
           if-no-files-found: error
 
   publish-tauri:
+    # This fork only releases the Termux runtime.
+    if: false
     name: ${{ matrix.settings.name }}
     needs: [prepare-release, build-frontend]
     permissions:
@@ -366,6 +368,7 @@ jobs:
           gh release upload "$BUILD_TAG" "$ARCH_PACKAGE" --clobber
 
   publish-android:
+    if: false
     name: Android Build
     needs: [prepare-release, build-frontend]
     runs-on: ubuntu-latest
@@ -531,8 +534,8 @@ jobs:
 
   publish-release:
     name: Publish Release
-    needs: [prepare-release, publish-tauri, publish-android, publish-termux]
-    if: ${{ !cancelled() && needs.prepare-release.result == 'success' }}
+    needs: [prepare-release, publish-termux]
+    if: ${{ !cancelled() && needs.prepare-release.result == 'success' && needs.publish-termux.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -542,6 +545,8 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Add platform download links to release notes
+        # Requires assets for every platform; this fork only has Termux.
+        if: false
         id: downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -595,6 +600,7 @@ jobs:
           fi
 
   publish-ppa:
+    if: false
     name: Ubuntu PPA
     needs: [prepare-release, publish-release]
     if: ${{ !cancelled() && needs.prepare-release.result == 'success' && needs.publish-release.result == 'success' && needs.publish-release.outputs.has_deb == 'true' }}
@@ -606,6 +612,7 @@ jobs:
     secrets: inherit
 
   publish-arch:
+    if: false
     name: Arch Linux
     needs: [prepare-release, build-frontend]
     permissions:

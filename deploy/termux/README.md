@@ -16,7 +16,7 @@ The Termux runtime uses:
 Use a current Termux installation, then run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nevaeh5379/HaejeokRisuAI/main/deploy/termux/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ioshn/HaejeokRisuai_c4/main/deploy/termux/install.sh | bash
 ```
 
 The installer starts the server and opens `http://127.0.0.1:6001` when

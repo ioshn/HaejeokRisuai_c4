@@ -16,7 +16,7 @@ Termux 런타임은 다음을 사용합니다:
 최신 버전의 Termux에서 다음 명령어를 실행합니다:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nevaeh5379/HaejeokRisuAI/main/deploy/termux/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ioshn/HaejeokRisuai_c4/main/deploy/termux/install.sh | bash
 ```
 
 설치 프로그램이 서버를 시작하며, `termux-open-url`을 사용할 수 있는 경우 브라우저로 `http://127.0.0.1:6001`을 자동으로 엽니다.

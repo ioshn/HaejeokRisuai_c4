@@ -1,8 +1,6 @@
 name: Create and publish server Docker image
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch: {}
 
 concurrency:
