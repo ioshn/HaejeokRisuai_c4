@@ -233,7 +233,7 @@ async function handleGoogleStreamingRequest(
     saveSignature: arg.saveSignatures ?? false,
   });
   if (!f.body) return { type: "fail", result: "Empty response body" };
-  void f.body.pipeTo(transtream.writable);
+  void f.body.pipeTo(transtream.writable).catch(() => {});
   return {
     type: "streaming",
     result: wrapGoogleToolStream({

@@ -3,6 +3,8 @@ import type { ISqlStorage } from "@risuai/storage-core/sqlStorage";
 import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
 import {
   appendOpenAIStreamingFragment,
+  extractOpenAIDeltaReasoning,
+  extractOpenAIErrorMessage,
   mergeOpenAIStreamingToolCallDeltas,
   type OpenAIToolCallLike,
 } from "@risuai/chat-core/openAIProvider.ts";
@@ -96,8 +98,7 @@ function applyChoiceReasoning(
   choice: OpenAIStreamChoice,
   state: ChatStreamState,
 ): void {
-  const reasoningChunk =
-    choice.delta?.reasoning_content ?? choice.delta?.reasoning;
+  const reasoningChunk = extractOpenAIDeltaReasoning(choice.delta);
   if (!reasoningChunk) return;
   state.reasoningFromStructured = true;
   state.structuredReasoning = appendOpenAIStreamingFragment(
@@ -263,14 +264,28 @@ async function processBufferedLines(
     runtime.buffer = runtime.buffer.slice(newlineIndex + 1);
     newlineIndex = runtime.buffer.indexOf("\n");
 
-    if (!line.startsWith("data: ")) continue;
-    const rawChunk = line.slice(6).trim();
+    if (!line.startsWith("data:")) continue;
+    const rawChunk = line.slice(5).trim();
     if (!rawChunk) continue;
 
     hasNewData = true;
     if (rawChunk === "[DONE]") {
       runtime.done = true;
       break;
+    }
+    let rawParsed: unknown;
+    try {
+      rawParsed = JSON.parse(rawChunk);
+    } catch {
+      continue;
+    }
+    if (rawParsed && typeof rawParsed === "object" && "error" in rawParsed && (rawParsed as { error?: unknown }).error) {
+      const errMsg =
+        extractOpenAIErrorMessage(rawParsed) ||
+        JSON.stringify((rawParsed as { error: unknown }).error);
+      runtime.done = true;
+      control.error(new Error(errMsg));
+      return;
     }
     const chunk = parseStreamChunk(rawChunk);
     if (chunk) applyStreamChunk(chunk, runtime.arg, runtime.state);
@@ -437,7 +452,7 @@ async function fetchToolStreamResponse(
       networkRoute: networkOptions.networkRoute,
       requestTimeoutMs: networkOptions.requestTimeoutMs,
     });
-    const contentType = response.headers.get("Content-Type") ?? "";
+    const contentType = (response.headers.get("Content-Type") ?? "").toLowerCase();
     if (response.status === 200 && contentType.includes("text/event-stream")) {
       addFetchLog({
         body,
@@ -508,7 +523,7 @@ async function continueAfterToolCalls(
   }
 
   const transtream = getTranStream(arg);
-  void response.body.pipeTo(transtream.writable);
+  void response.body.pipeTo(transtream.writable).catch(() => {});
   const nextReader = transtream.readable.getReader();
   const newPrefix =
     prefix +
@@ -547,6 +562,7 @@ export function wrapToolStream(
   const [stream, body, headers, replacerURL, arg, networkOptions = {}] = args;
   return new ReadableStream<StreamResponseChunk>({
     async start(controller) {
+      try {
       const settings = await readToolStreamSettings();
       let reader = stream.getReader();
       let prefix = "";
@@ -588,6 +604,9 @@ export function wrapToolStream(
         reader = next.reader;
         prefix = next.prefix;
         controller.enqueue({ "0": prefix });
+      }
+      } catch (err) {
+        controller.error(err);
       }
     },
   });

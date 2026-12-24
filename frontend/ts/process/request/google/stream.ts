@@ -179,33 +179,71 @@ async function applyStreamJson(
 }
 
 type GoogleTranStreamRuntime = {
-  buffer: string;
+  decoder: TextDecoder;
+  lineBuffer: string;
+  readed: StreamResponseChunk;
+  done: boolean;
   modelInfo: LLMModel;
   saveSignature: boolean;
 };
 
-async function transformGoogleStreamChunk(
+async function processGoogleBufferedLines(
   runtime: GoogleTranStreamRuntime,
-  chunk: Uint8Array,
   control: TransformStreamDefaultController<StreamResponseChunk>,
 ): Promise<void> {
-  runtime.buffer += new TextDecoder().decode(chunk);
-  const lines = runtime.buffer.split("\n");
-  const readed = initStreamState();
-  for (const line of lines) {
-    if (!line.startsWith("data: ")) continue;
-    const dataStr = line.slice(6).trim();
-    if (dataStr === "[DONE]") return;
+  if (runtime.done) return;
+  let hasNewData = false;
+  let newlineIndex = runtime.lineBuffer.indexOf("\n");
+  while (newlineIndex !== -1) {
+    const line = runtime.lineBuffer.slice(0, newlineIndex).trimEnd();
+    runtime.lineBuffer = runtime.lineBuffer.slice(newlineIndex + 1);
+    newlineIndex = runtime.lineBuffer.indexOf("\n");
+
+    if (!line.startsWith("data:")) continue;
+    const dataStr = line.slice(5).trim();
+    if (!dataStr) continue;
+    if (dataStr === "[DONE]") {
+      runtime.done = true;
+      break;
+    }
+
+    let rawParsed: unknown;
+    try {
+      rawParsed = JSON.parse(dataStr);
+    } catch {
+      continue;
+    }
+    if (
+      rawParsed &&
+      typeof rawParsed === "object" &&
+      "error" in rawParsed &&
+      (rawParsed as { error?: unknown }).error
+    ) {
+      const errObj = (rawParsed as { error: unknown }).error;
+      const errMsg =
+        typeof errObj === "string"
+          ? errObj
+          : typeof (errObj as { message?: unknown })?.message === "string"
+            ? String((errObj as { message: string }).message)
+            : JSON.stringify(errObj);
+      runtime.done = true;
+      control.error(new Error(errMsg));
+      return;
+    }
+
     const jsonData = parseGoogleResponse(dataStr);
-    if (!jsonData) return;
+    if (!jsonData) continue;
+    hasNewData = true;
     await applyStreamJson(
       jsonData,
-      readed,
+      runtime.readed,
       runtime.modelInfo,
       runtime.saveSignature,
     );
   }
-  control.enqueue(readed);
+  if (hasNewData) {
+    control.enqueue({ ...runtime.readed });
+  }
 }
 
 export function getGoogleTranStream(args: {
@@ -213,13 +251,25 @@ export function getGoogleTranStream(args: {
   saveSignature: boolean;
 }): TransformStream<Uint8Array, StreamResponseChunk> {
   const runtime: GoogleTranStreamRuntime = {
-    buffer: "",
+    decoder: new TextDecoder("utf-8"),
+    lineBuffer: "",
+    readed: initStreamState(),
+    done: false,
     modelInfo: args.modelInfo,
     saveSignature: args.saveSignature,
   };
   return new TransformStream<Uint8Array, StreamResponseChunk>({
     async transform(chunk, control) {
-      await transformGoogleStreamChunk(runtime, chunk, control);
+      if (runtime.done) return;
+      runtime.lineBuffer += runtime.decoder.decode(chunk, { stream: true });
+      await processGoogleBufferedLines(runtime, control);
+    },
+    async flush(control) {
+      if (runtime.done) return;
+      runtime.lineBuffer += runtime.decoder.decode();
+      if (!runtime.lineBuffer) return;
+      runtime.lineBuffer += "\n";
+      await processGoogleBufferedLines(runtime, control);
     },
   });
 }
@@ -396,7 +446,7 @@ async function continueGoogleToolStream(
     modelInfo: arg.modelInfo,
     saveSignature: arg.saveSignatures ?? false,
   });
-  void response.body.pipeTo(transtream.writable);
+  void response.body.pipeTo(transtream.writable).catch(() => {});
   let newPrefix = prefix;
   if (settings.simplifiedToolUse) {
     newPrefix += callCodes.join("\n\n");
@@ -553,7 +603,11 @@ export function wrapGoogleToolStream(
 ): ReadableStream<StreamResponseChunk> {
   return new ReadableStream<StreamResponseChunk>({
     async start(controller) {
-      await runGoogleToolStream(options, controller);
+      try {
+        await runGoogleToolStream(options, controller);
+      } catch (err) {
+        controller.error(err);
+      }
     },
   });
 }

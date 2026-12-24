@@ -383,14 +383,41 @@ class DurableJobStreamPump {
     for (let attempt = 0; attempt < MAX_REATTACH_ATTEMPTS; attempt++) {
       try {
         await sleepAbortable(this.arg.signal, 500 * 2 ** attempt);
-        const response = await fetch(
-          `/api/model-jobs/${encodeURIComponent(this.jobId)}/stream`,
-          { headers: await authHeaders(), signal: this.arg.signal },
-        );
+        const requestedOffset = this.deliveredBytes;
+        const streamUrl =
+          requestedOffset > 0
+            ? `/api/model-jobs/${encodeURIComponent(this.jobId)}/stream?offset=${requestedOffset}`
+            : `/api/model-jobs/${encodeURIComponent(this.jobId)}/stream`;
+        const response = await fetch(streamUrl, {
+          headers: await authHeaders(),
+          signal: this.arg.signal,
+        });
         if (response.status === 404) return false;
-        if (!response.ok || !response.body) continue;
+        const jobStatusHeader = response.headers.get("x-model-job-status");
+        if (
+          !response.ok &&
+          (jobStatusHeader === "failed" || jobStatusHeader === "aborted")
+        ) {
+          void response.body?.cancel().catch(() => {});
+          return false;
+        }
+        if (!response.ok || !response.body) {
+          void response.body?.cancel().catch(() => {});
+          continue;
+        }
+        const serverOffsetHeader = response.headers.get("x-model-job-offset");
+        const serverOffset =
+          serverOffsetHeader !== null && serverOffsetHeader.trim() !== ""
+            ? Number(serverOffsetHeader)
+            : 0;
+        const effectiveStart =
+          Number.isFinite(serverOffset) &&
+          serverOffset >= 0 &&
+          serverOffset <= this.deliveredBytes
+            ? Math.floor(serverOffset)
+            : 0;
         this.reader = response.body.getReader();
-        this.skipBytes = this.deliveredBytes;
+        this.skipBytes = this.deliveredBytes - effectiveStart;
         this.progressedSinceAttach = false;
         return true;
       } catch {

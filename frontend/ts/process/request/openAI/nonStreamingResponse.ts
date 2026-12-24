@@ -1,6 +1,9 @@
 import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
 import * as m from "src/paraglide/messages";
-import { formatOpenAIReasoningText } from "@risuai/chat-core/openAIProvider.ts";
+import {
+  extractOpenAIErrorMessage,
+  formatOpenAIReasoningText,
+} from "@risuai/chat-core/openAIProvider.ts";
 import { alertError } from "src/ts/gui/alert";
 import { LLMFlags } from "src/ts/model/modellist";
 
@@ -12,7 +15,6 @@ import type {
 import { resolveRequestParserContext } from "../requestContext";
 import {
   openAIChatCompletionResponseSchema,
-  openAIErrorResponseSchema,
   type OpenAIChatCompletionResponse,
   type OpenAIResponseChoice,
   type OpenAIResponseToolCall,
@@ -322,11 +324,11 @@ export async function interpretOpenAINonStreamingResponse(
     }
   }
 
-  const parsedError = openAIErrorResponseSchema.safeParse(data);
-  if (parsedError.success && parsedError.data.error?.message) {
+  const parsedErrMsg = extractOpenAIErrorMessage(data);
+  if (parsedErrMsg) {
     return {
       type: "fail",
-      result: m.errors_httpError() + parsedError.data.error.message,
+      result: m.errors_httpError() + parsedErrMsg,
     };
   }
   return { type: "fail", result: m.errors_httpError() + JSON.stringify(data) };

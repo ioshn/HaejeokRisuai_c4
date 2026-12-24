@@ -419,7 +419,7 @@ async function continueResponsesToolStream(
   });
 
   const transtream = getResponsesTranStream(options.arg);
-  void response.body.pipeTo(transtream.writable);
+  void response.body.pipeTo(transtream.writable).catch(() => {});
   return { reader: transtream.readable.getReader(), prefix: nextPrefix };
 }
 
@@ -432,6 +432,7 @@ export function wrapResponsesToolStream(
       let prefix = "";
       let lastValue: StreamResponseChunk = { "0": "" };
 
+      try {
       for (;;) {
         const { done, value } = await reader.read();
         if (!done) {
@@ -463,6 +464,9 @@ export function wrapResponsesToolStream(
         reader = continuation.reader;
         prefix = continuation.prefix;
         lastValue = { "0": "" };
+      }
+      } catch (err) {
+        controller.error(err);
       }
     },
   });

@@ -267,7 +267,7 @@ async function requestResponsesStreaming(
   }
 
   const transtream = getResponsesTranStream(arg);
-  void response.body.pipeTo(transtream.writable);
+  void response.body.pipeTo(transtream.writable).catch(() => {});
   return {
     type: "streaming",
     result: wrapResponsesToolStream({

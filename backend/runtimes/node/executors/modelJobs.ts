@@ -126,7 +126,11 @@ export interface ModelJobManager {
   ): DurableModelJobRecord[] | null;
   claimJob(jobId: string): Promise<MutationJobResult>;
   deleteJob(jobId: string): Promise<MutationJobResult>;
-  streamJob(jobId: string, signal: AbortSignal): Promise<Response>;
+  streamJob(
+    jobId: string,
+    signal: AbortSignal,
+    options?: { startOffset?: number },
+  ): Promise<Response>;
   cleanup(): void;
   journalPath(jobId: string): string;
   close(): Promise<void>;
@@ -400,6 +404,9 @@ async function runJob(
     await persistRecords(context);
     await copyUpstreamBody(job, upstream.body, stream, writeFailure);
     throwIfJobAborted(job);
+    if (!upstream.body.complete) {
+      throw new Error("Upstream stream closed prematurely");
+    }
   } catch (error) {
     failure = toError(error);
   } finally {
@@ -599,13 +606,17 @@ async function waitForUpstreamStart(
 }
 
 /** Builds streaming response headers for a job. 잡의 스트리밍 응답 헤더를 생성한다. */
-function buildStreamHeaders(record: DurableModelJobRecord): Headers {
+function buildStreamHeaders(
+  record: DurableModelJobRecord,
+  startOffset: number,
+): Headers {
   const headers = new Headers({
     "content-type": record.contentType || "application/octet-stream",
     "cache-control": "no-cache, no-transform",
     "x-accel-buffering": "no",
     "x-model-job-id": record.id,
     "x-model-job-status": record.status,
+    "x-model-job-offset": String(startOffset),
   });
   if (record.upstreamStatus != null) {
     headers.set("x-model-job-upstream-status", String(record.upstreamStatus));
@@ -619,6 +630,7 @@ async function pumpJournal(
   jobId: string,
   signal: AbortSignal,
   sink: ByteSink,
+  startOffset = 0,
 ): Promise<void> {
   let handle: fsp.FileHandle;
   try {
@@ -627,7 +639,7 @@ async function pumpJournal(
     return;
   }
   try {
-    let offset = 0;
+    let offset = startOffset;
     let sawTerminal = false;
     while (!signal.aborted) {
       const buffer = Buffer.allocUnsafe(64 * 1024);
@@ -659,14 +671,23 @@ async function streamJournal(
   context: ModelJobContext,
   jobId: string,
   signal: AbortSignal,
+  options?: { startOffset?: number },
 ): Promise<Response> {
   const record = await waitForUpstreamStart(context, jobId, signal);
   if (!record) {
     return Response.json({ error: "Job not found" }, { status: 404 });
   }
-  return streamResponse((sink) => pumpJournal(context, record.id, signal, sink), {
-    headers: buildStreamHeaders(record),
-  });
+  const rawStartOffset = Number(options?.startOffset);
+  const startOffset =
+    Number.isFinite(rawStartOffset) && rawStartOffset > 0
+      ? Math.floor(rawStartOffset)
+      : 0;
+  return streamResponse(
+    (sink) => pumpJournal(context, record.id, signal, sink, startOffset),
+    {
+      headers: buildStreamHeaders(record, startOffset),
+    },
+  );
 }
 
 /** Maps an internal status code to a client error status literal. 내부 상태 코드를 클라이언트 오류 상태 리터럴로 매핑한다. */
@@ -728,10 +749,17 @@ function registerItemRoutes(
   manager: ModelJobManager,
 ): void {
   if (guards.length) app.use("/api/model-jobs/:id/stream", ...guards);
-  app.get(
-    "/api/model-jobs/:id/stream",
-    (c) => manager.streamJob(c.req.param("id"), c.req.raw.signal),
-  );
+  app.get("/api/model-jobs/:id/stream", (c) => {
+    const rawOffset = c.req.query("offset");
+    const parsedOffset = Number(rawOffset);
+    const startOffset =
+      Number.isFinite(parsedOffset) && parsedOffset > 0
+        ? Math.floor(parsedOffset)
+        : 0;
+    return manager.streamJob(c.req.param("id"), c.req.raw.signal, {
+      startOffset,
+    });
+  });
 
   if (guards.length) app.use("/api/model-jobs/:id", ...guards);
   app.get("/api/model-jobs/:id", (c) => {
@@ -843,7 +871,8 @@ export function createModelJobManager({
     listJobs: (filter) => listJobRecords(context, filter),
     claimJob: (jobId) => claimJobRecord(context, jobId),
     deleteJob: (jobId) => deleteJobRecord(context, jobId),
-    streamJob: (jobId, signal) => streamJournal(context, jobId, signal),
+    streamJob: (jobId, signal, options) =>
+      streamJournal(context, jobId, signal, options),
     cleanup: () => cleanupRecords(context),
     journalPath: (jobId) => journalPathFor(root, jobId),
     close: () => closeManager(context, cleanupTimer),

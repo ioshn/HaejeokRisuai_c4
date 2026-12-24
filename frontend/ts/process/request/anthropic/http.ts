@@ -274,10 +274,14 @@ function createAnthropicStream(
           if (context.arg.abortSignal?.aborted || runtime.breakWhile) break;
           const { done, value } = await runtime.reader.read();
           if (done) break;
-          runtime.parserData += runtime.decoder.decode(value);
+          runtime.parserData += runtime.decoder.decode(value, { stream: true });
           await processAnthropicStreamLines(lineContext);
-        } catch {
-          await sleep(1);
+        } catch (error) {
+          if (!context.arg.abortSignal?.aborted) {
+            controller.error(error);
+            return;
+          }
+          break;
         }
       }
       if (runtime.thinking) {

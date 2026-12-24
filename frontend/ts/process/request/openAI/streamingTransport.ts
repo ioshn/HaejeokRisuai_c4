@@ -3,6 +3,7 @@ import {
   fetchNative,
   textifyReadableStream,
 } from "src/ts/core/globalApi.svelte";
+import { extractOpenAIErrorMessage } from "@risuai/chat-core/openAIProvider.ts";
 import { isNodeServer, isTauri } from "src/ts/core/platform";
 import type {
   RequestDataArgumentExtended,
@@ -48,15 +49,21 @@ async function sendOpenAIStreamingRequest(
   });
 
   if (response.status !== 200) {
+    const rawErr = await textifyReadableStream(response.body);
     return {
       type: "fail",
-      result: await textifyReadableStream(response.body),
+      result: extractOpenAIErrorMessage(rawErr) || rawErr,
     };
   }
-  if (!response.headers.get("Content-Type")?.includes("text/event-stream")) {
+  if (
+    !(response.headers.get("Content-Type") ?? "")
+      .toLowerCase()
+      .includes("text/event-stream")
+  ) {
+    const rawErr = await textifyReadableStream(response.body);
     return {
       type: "fail",
-      result: await textifyReadableStream(response.body),
+      result: extractOpenAIErrorMessage(rawErr) || rawErr,
     };
   }
   if (!response.body) {
@@ -72,7 +79,7 @@ async function sendOpenAIStreamingRequest(
   });
 
   const transtream = getTranStream(arg);
-  void response.body.pipeTo(transtream.writable);
+  void response.body.pipeTo(transtream.writable).catch(() => {});
   return {
     type: "streaming",
     result: wrapToolStream(
