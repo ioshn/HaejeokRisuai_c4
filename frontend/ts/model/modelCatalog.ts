@@ -669,9 +669,10 @@ for (const element of LLMModels) {
   }
 }
 
+export const BASE_STATIC_MODELS: LLMModel[] = [...LLMModels];
 export const LLMModelsMap = new Map<string, LLMModel>();
 
-function indexLLMModels() {
+export function indexLLMModels() {
   LLMModelsMap.clear();
   // first entry wins, to match what `LLMModels.find((m) => m.id === id)` returns.
   // "gpt-5" is registered twice, so a plain set() would silently switch the

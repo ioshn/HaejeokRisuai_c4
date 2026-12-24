@@ -22,7 +22,13 @@ import {
 import * as fflate from "fflate";
 import { encodeRPack } from "../../rpack/rpack_js";
 import type { botPreset } from "@risuai/protocol/domain/database.ts";
-import { createPresetSettingsState, type PresetApplyPolicy } from "./presetState";
+import {
+  applyPresetSettings,
+  createPresetSettingsState,
+  getMainAndSubModelSettings,
+  getSeparateModelSettings,
+  type PresetApplyPolicy,
+} from "./presetState";
 import {
   buildDefaultImportedPreset,
   buildNaiPreset,
@@ -167,22 +173,71 @@ export async function copyPreset(id: number) {
 export async function getPresetApplyPolicy(): Promise<PresetApplyPolicy> {
   const sql = await getSqlStorage();
   const settings = await sql.setting.getMany([
+    "doNotChangeMainAndSubModels",
     "doNotChangeSeperateModels",
     "doNotChangeFallbackModels",
     "disableSeperateParameterChangeOnPresetChange",
   ]);
   return {
-    doNotChangeSeperateModels: settings.doNotChangeSeperateModels ?? false,
-    doNotChangeFallbackModels: settings.doNotChangeFallbackModels ?? false,
+    doNotChangeMainAndSubModels: settings.doNotChangeMainAndSubModels ?? true,
+    doNotChangeSeperateModels: settings.doNotChangeSeperateModels ?? true,
+    doNotChangeFallbackModels: settings.doNotChangeFallbackModels ?? true,
     disableSeperateParameterChangeOnPresetChange:
-      settings.disableSeperateParameterChangeOnPresetChange ?? false,
+      settings.disableSeperateParameterChangeOnPresetChange ?? true,
   };
+}
+
+export async function activatePresetWithPolicy(
+  targetId: string,
+  storage?: ISqlStorage,
+): Promise<void> {
+  const sql = storage ?? (await getSqlStorage());
+  const currentActive = await sql.preset.active.get();
+  if (currentActive?.id === targetId) return;
+
+  const policy = await getPresetApplyPolicy();
+  if (
+    currentActive &&
+    (policy.doNotChangeMainAndSubModels ||
+      policy.doNotChangeSeperateModels ||
+      policy.doNotChangeFallbackModels ||
+      policy.disableSeperateParameterChangeOnPresetChange)
+  ) {
+    const [previousPreset, nextPreset] = await Promise.all([
+      loadPresetById(currentActive.id, sql),
+      loadPresetById(targetId, sql),
+    ]);
+    const patch: PresetUpdate = {};
+    if (policy.doNotChangeMainAndSubModels) {
+      for (const [k, v] of Object.entries(
+        getMainAndSubModelSettings(previousPreset),
+      )) {
+        if (v !== undefined) Object.assign(patch, { [k]: safeStructuredClone(v) });
+      }
+    }
+    if (policy.doNotChangeSeperateModels) {
+      Object.assign(patch, safeStructuredClone(getSeparateModelSettings(previousPreset)));
+    }
+    if (policy.doNotChangeFallbackModels) {
+      patch.fallbackModels = safeStructuredClone(previousPreset.fallbackModels);
+      patch.fallbackWhenBlankResponse = previousPreset.fallbackWhenBlankResponse;
+    }
+    if (policy.disableSeperateParameterChangeOnPresetChange) {
+      patch.seperateParameters = safeStructuredClone(
+        previousPreset.seperateParameters,
+      );
+    }
+    if (Object.keys(patch).length > 0 && nextPreset) {
+      await sql.preset.update(targetId, patch);
+    }
+  }
+  await activatePresetById(targetId, sql);
 }
 
 export async function changeToPreset(id = 0) {
   const summaries = await listPresetSummaries();
   if (!Number.isInteger(id) || id < 0 || id >= summaries.length) return;
-  await activatePresetById(summaries[id].id);
+  await activatePresetWithPolicy(summaries[id].id);
 }
 
 export async function applyPresetToCurrentState(

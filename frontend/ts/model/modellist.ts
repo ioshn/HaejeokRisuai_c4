@@ -17,7 +17,61 @@ import {
 } from "./types";
 import { fetchNative } from "../core/globalApi.svelte";
 import { customV3ProviderMetaStore } from "../plugins/apiV3/providerStore";
-import { LLMModels, LLMModelsMap } from "./modelCatalog";
+import {
+  BASE_STATIC_MODELS,
+  indexLLMModels,
+  LLMModels,
+  LLMModelsMap,
+} from "./modelCatalog";
+import { pocketRegistryStore } from "./pocketRegistry/state.svelte";
+
+export function applyPocketRegistryModels(registryModels: LLMModel[]) {
+  const dynamicEntries = LLMModels.filter(
+    (m) => !m.fromPocketRegistry && !BASE_STATIC_MODELS.includes(m),
+  );
+  LLMModels.length = 0;
+  LLMModels.push(...BASE_STATIC_MODELS);
+
+  const existingIds = new Set(LLMModels.map((m) => m.id));
+  for (const regModel of registryModels) {
+    if (!existingIds.has(regModel.id)) {
+      LLMModels.push(regModel);
+      existingIds.add(regModel.id);
+
+      if (
+        regModel.provider === LLMProvider.OpenAI &&
+        regModel.format === LLMFormat.OpenAICompatible &&
+        !existingIds.has(`${regModel.id}-response-api`)
+      ) {
+        const respId = `${regModel.id}-response-api`;
+        LLMModels.push({
+          ...regModel,
+          format: LLMFormat.OpenAIResponseAPI,
+          flags: [...regModel.flags, LLMFlags.hasPrefill],
+          id: respId,
+          name: `${regModel.name} (Response API)`,
+          fullName: `${regModel.fullName ?? regModel.name} (Response API)`,
+          recommended: false,
+          fromPocketRegistry: true,
+        });
+        existingIds.add(respId);
+      }
+    }
+  }
+
+  for (const dyn of dynamicEntries) {
+    if (!existingIds.has(dyn.id)) {
+      LLMModels.push(dyn);
+      existingIds.add(dyn.id);
+    }
+  }
+
+  indexLLMModels();
+}
+
+pocketRegistryStore.init((models) => {
+  applyPocketRegistryModels(models);
+});
 
 // Re-export catalog and types for backwards compatibility
 export { LLMModels };
@@ -320,6 +374,7 @@ export function getModelInfo(
   id?: string | null,
   context?: ModelInfoContext,
 ): LLMModel {
+  void pocketRegistryStore.version;
   return applyGeminiThinkingLevel(resolveModelInfo(id, context));
 }
 
@@ -467,13 +522,31 @@ function findXCusttomModelInfo(
   const customModels = context?.customModels || [];
   const found = customModels.find((model) => model.id === id);
   if (!found) return undefined;
+  let mappedProvider: LLMProvider = LLMProvider.AsIs;
+  if (found.providerGroup === "OpenAI") mappedProvider = LLMProvider.OpenAI;
+  else if (found.providerGroup === "Anthropic")
+    mappedProvider = LLMProvider.Anthropic;
+  else if (found.providerGroup === "Google Cloud")
+    mappedProvider = LLMProvider.GoogleCloud;
+  else if (found.providerGroup === "Vertex AI")
+    mappedProvider = LLMProvider.VertexAI;
+  else if (found.providerGroup === "Mistral")
+    mappedProvider = LLMProvider.Mistral;
+  else if (found.providerGroup === "DeepSeek")
+    mappedProvider = LLMProvider.DeepSeek;
+  else if (found.providerGroup === "DeepInfra")
+    mappedProvider = LLMProvider.DeepInfra;
+  else if (found.providerGroup === "Cohere")
+    mappedProvider = LLMProvider.Cohere;
+  else if (found.providerGroup === "AWS Bedrock")
+    mappedProvider = LLMProvider.AWS;
   return {
     id: found.id,
     name: found.name,
     shortName: found.name,
     fullName: found.name,
     internalID: found.internalId || found.name || found.id,
-    provider: LLMProvider.AsIs,
+    provider: mappedProvider,
     format: found.format,
     flags: found.flags,
     parameters: [
@@ -488,6 +561,9 @@ function findXCusttomModelInfo(
       "thinking_tokens",
     ],
     tokenizer: found.tokenizer,
+    endpoint: found.url || undefined,
+    providerGroup: found.providerGroup,
+    keyIdentifier: found.keyIdentifier,
   };
 }
 
@@ -575,6 +651,7 @@ export function getModelList(
     groupedByProvider?: boolean;
   } = {},
 ): LLMModel[] | GetModelListGroup[] {
+  void pocketRegistryStore.version;
   const models = arg.recommendedOnly
     ? LLMModels.filter((model) => model.recommended)
     : LLMModels;
@@ -601,8 +678,9 @@ function groupModelsByProvider(models: LLMModel[]): GetModelListGroup[] {
   const groupMap = new Map<string, GetModelListGroup>();
   for (const model of models) {
     if (
-      model.provider === LLMProvider.AsIs ||
-      model.provider === LLMProvider.NanoGPT
+      !model.providerGroup &&
+      (model.provider === LLMProvider.AsIs ||
+        model.provider === LLMProvider.NanoGPT)
     ) {
       group.push({
         providerName: "@as-is",
@@ -611,7 +689,8 @@ function groupModelsByProvider(models: LLMModel[]): GetModelListGroup[] {
       continue;
     }
 
-    const providerName = ProviderNames.get(model.provider) || "Unknown";
+    const providerName =
+      model.providerGroup || ProviderNames.get(model.provider) || "Unknown";
     let targetGroup = groupMap.get(providerName);
     if (!targetGroup) {
       targetGroup = {

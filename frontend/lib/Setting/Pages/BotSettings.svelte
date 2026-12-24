@@ -13,6 +13,10 @@
     import ModelBrowser from "src/lib/UI/Model/ModelBrowser.svelte";
     import { getModelInfo, LLMFlags, LLMProvider } from "src/ts/model/modellist";
     import { resolveClaudeThinkingType } from "src/ts/model/types";
+    import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
+    import { resolveChatBoundModel } from "src/ts/process/request/chatModelBinding";
+    import { applyRoleCustomFlagOverridesFromMap } from "src/ts/process/request/modelReasoningEffort";
+    import PocketRegistryControls from "./Model/PocketRegistryControls.svelte";
     import BotSettingsProviderPanel from "./BotSettingsProviderPanel.svelte";
     import BotSettingsParametersSection from "./BotSettingsParametersSection.svelte";
     import BotSettingsOtherSection from "./BotSettingsOtherSection.svelte";
@@ -78,6 +82,12 @@
             mistralKey: values.mistralKey ?? "",
             echoMessage: values.echoMessage ?? "",
             echoDelay: values.echoDelay ?? 0,
+            doNotChangeMainAndSubModels: values.doNotChangeMainAndSubModels ?? true,
+            modelAdditionalParams: values.modelAdditionalParams ?? {},
+            modelReasoningEffort: values.modelReasoningEffort ?? {},
+            roleCustomFlagOverrides: values.roleCustomFlagOverrides ?? { main: {}, sub: {} },
+            OaiCompAPIKeys: values.OaiCompAPIKeys ?? {},
+            customModels: values.customModels ?? [],
         };
         appSettings = normalized;
         lastSettingsSnapshot = $state.snapshot(normalized);
@@ -369,14 +379,58 @@
             if (targetModelTab !== 'provider') providerModelRole = targetModelTab
         }
     })
-    let modelInfo = $derived(getModelInfo(activePreset.aiModel))
-    let subModelInfo = $derived(getModelInfo(activePreset.subModel))
+    const activeChatBindingQuery = createSqlQuery({
+        domains: ["chat"],
+        query: async () => {
+            const chatId = activeSelection.chatId;
+            if (!chatId) return null;
+            const sql = await getSqlStorage();
+            return sql.chat.read(chatId, "modelBinding");
+        },
+    });
+
+    let effectiveMainModelId = $derived(
+        resolveChatBoundModel(activeChatBindingQuery.data, "model") || activePreset.aiModel
+    );
+    let effectiveSubModelId = $derived(
+        resolveChatBoundModel(activeChatBindingQuery.data, "submodel") || activePreset.subModel
+    );
+    let rawModelInfo = $derived(
+        getModelInfo(effectiveMainModelId, { customModels: appSettings.customModels })
+    );
+    let rawSubModelInfo = $derived(
+        getModelInfo(effectiveSubModelId, { customModels: appSettings.customModels })
+    );
+    let modelInfo = $derived({
+        ...rawModelInfo,
+        flags: applyRoleCustomFlagOverridesFromMap(
+            rawModelInfo.flags ?? [],
+            appSettings.roleCustomFlagOverrides,
+            "model",
+        ),
+    });
+    let subModelInfo = $derived({
+        ...rawSubModelInfo,
+        flags: applyRoleCustomFlagOverridesFromMap(
+            rawSubModelInfo.flags ?? [],
+            appSettings.roleCustomFlagOverrides,
+            "submodel",
+        ),
+    });
     let configuredModelIds = $derived(collectConfiguredModelIds(
-        activePreset.aiModel,
-        activePreset.subModel,
+        effectiveMainModelId,
+        effectiveSubModelId,
         activePreset.seperateModelsForAxModels,
         activePreset.seperateModels,
-    ))
+    ));
+    let activeKeyIdentifiers = $derived.by(() => {
+        const set = new SvelteSet<string>();
+        for (const id of configuredModelIds) {
+            const info = getModelInfo(id, { customModels: appSettings.customModels });
+            if (info.keyIdentifier) set.add(info.keyIdentifier);
+        }
+        return set;
+    });
 
     let usesOllamaLocal = $derived(configuredModelIds.includes('ollama-hosted'))
     let usesOllamaCloud = $derived(configuredModelIds.includes('ollama-cloud'))
@@ -553,11 +607,17 @@
             </div>
         {/if}
 
+        <PocketRegistryControls />
+
         {#if modelTab === 'main'}
             <div class="flex flex-col gap-3">
-                <ModelBrowser bind:value={activePreset.aiModel} />
+                <ModelBrowser
+                    value={activePreset.aiModel}
+                    onChange={(v) => { activePreset.aiModel = v; }}
+                />
 
                 <div class="flex flex-col gap-2.5 pt-3 border-t border-darkborderc/60">
+                    <Check bind:check={appSettings.doNotChangeMainAndSubModels} name={m.doNotChangeMainAndSubModels()} />
                     {#if !usesOllamaCloud && (modelInfo.flags.includes(LLMFlags.hasStreaming) || subModelInfo.flags.includes(LLMFlags.hasStreaming))}
                         <Check bind:check={appSettings.useStreaming} name={`Response ${m.streaming()}`} />
 
@@ -584,7 +644,11 @@
                 </div>
 
                 {#if !activePreset.seperateModelsForAxModels}
-                    <ModelBrowser bind:value={activePreset.subModel} blankable />
+                    <ModelBrowser
+                        value={activePreset.subModel}
+                        onChange={(v) => { activePreset.subModel = v; }}
+                        blankable
+                    />
                 {:else}
                     <div class="flex items-center mb-1">
                         <Check bind:check={appSettings.doNotChangeSeperateModels} name={m.doNotChangeSeperateModels()} />
@@ -659,13 +723,22 @@
                 usesOoba={usesOoba}
                 usesCustomPlugin={usesCustomPlugin}
                 usesEcho={usesEcho}
+                {activeKeyIdentifiers}
             />
         {/if}
     </div>
 {/if}
 
 {#if submenu === 1 || submenu === -1}
-    <BotSettingsParametersSection bind:appSettings bind:activePreset {modelInfo} {subModelInfo} />
+    <BotSettingsParametersSection
+        bind:appSettings
+        bind:activePreset
+        {modelInfo}
+        {subModelInfo}
+        {effectiveMainModelId}
+        {effectiveSubModelId}
+        activePresetName={activePresetMeta.name}
+    />
 {/if}
 
 {#if submenu === 3 || submenu === -1}

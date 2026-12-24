@@ -25,6 +25,7 @@ import {
   applyParameters,
   getAdditionalParameters,
 } from "./shared";
+import { getModelReasoningEffort } from "./modelReasoningEffort";
 import { readPresetFields } from "./openAI/shared";
 import { generateVertexToken } from "./google/vertex";
 import {
@@ -185,6 +186,7 @@ async function buildGoogleBody(
       includeCivicIntegrity: !arg.modelInfo.flags.includes(
         LLMFlags.noCivilIntegrity,
       ),
+      blockOff: arg.modelInfo.flags.includes(LLMFlags.geminiBlockOff),
       settings: config.googleSafetySettings,
     },
   );
@@ -344,8 +346,29 @@ export async function requestGoogleCloudVertex(
   const finalBody = applyAdditionalParameters(
     body,
     headers,
-    await getAdditionalParameters(arg.aiModel),
+    await getAdditionalParameters(arg.aiModel, arg.modelInfo),
   );
+  const explicitModelEffort = await getModelReasoningEffort(
+    arg.aiModel,
+    arg.modelInfo,
+    arg.mode,
+  );
+  if (explicitModelEffort) {
+    const genCfg = finalBody.generation_config;
+    const thinking =
+      arg.modelInfo.flags.includes(LLMFlags.geminiThinking) ||
+      arg.modelInfo.flags.includes(LLMFlags.geminiThinkingLevel);
+    const level =
+      explicitModelEffort === "minimal" &&
+      arg.modelInfo.flags.includes(LLMFlags.geminiThinkingNoMinimal)
+        ? "low"
+        : explicitModelEffort;
+    genCfg.thinkingConfig = {
+      ...(genCfg.thinkingConfig ?? {}),
+      thinkingLevel: level,
+      ...(thinking ? { includeThoughts: true } : {}),
+    };
+  }
   if (arg.previewBody) {
     return {
       type: "success",

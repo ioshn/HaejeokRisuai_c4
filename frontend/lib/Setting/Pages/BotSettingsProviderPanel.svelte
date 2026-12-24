@@ -15,6 +15,7 @@
     import BotSettingsReverseProxyPanel from "./BotSettingsReverseProxyPanel.svelte";
     import GoogleSafetySettings from "./GoogleSafetySettings.svelte";
     import ChatFormatSettings from "./ChatFormatSettings.svelte";
+    import { pocketRegistryStore } from "src/ts/model/pocketRegistry/state.svelte";
     import {
         type BotPresetSettings,
         type BotSettings,
@@ -53,6 +54,7 @@
         usesOoba: boolean;
         usesCustomPlugin: boolean;
         usesEcho: boolean;
+        activeKeyIdentifiers?: ReadonlySet<string>;
     }
 
     let {
@@ -84,7 +86,25 @@
         usesOoba,
         usesCustomPlugin,
         usesEcho,
+        activeKeyIdentifiers = new Set<string>(),
     }: Props = $props();
+
+    let oaiCompRegistryProviders = $derived(
+        pocketRegistryStore.providers.filter(
+            (p) => !p.usesDedicatedSettingKey && Boolean(p.keyIdentifier),
+        ),
+    );
+
+    function getOaiCompApiKey(keyId: string): string {
+        return appSettings.OaiCompAPIKeys?.[keyId] ?? "";
+    }
+
+    function setOaiCompApiKey(keyId: string, val: string): void {
+        appSettings.OaiCompAPIKeys = {
+            ...(appSettings.OaiCompAPIKeys ?? {}),
+            [keyId]: val,
+        };
+    }
 </script>
 
 <div class="flex flex-col gap-3">
@@ -211,5 +231,26 @@
             <span class="text-xs text-textcolor2 mt-1">Echo Delay (Seconds)</span>
             <NumberInput marginBottom={false} size="sm" bind:value={appSettings.echoDelay} min={0} />
         </BotSettingsProviderSection>
+
+        {#each oaiCompRegistryProviders as regProv (regProv.id)}
+            {@const keyId = regProv.keyIdentifier ?? regProv.id}
+            {@const inUse = activeKeyIdentifiers.has(keyId)}
+            <BotSettingsProviderSection
+                title={regProv.providerGroup}
+                open={isProviderOpen(`reg_${regProv.id}`, inUse)}
+                {inUse}
+                onclick={() => toggleProvider(`reg_${regProv.id}`, inUse)}
+            >
+                <span class="text-xs text-textcolor2">{regProv.providerGroup} {m.apiKey()}</span>
+                <TextInput
+                    hideText={appSettings.hideApiKey}
+                    marginBottom={false}
+                    size="sm"
+                    placeholder="API Key..."
+                    value={getOaiCompApiKey(keyId)}
+                    oninput={(e) => setOaiCompApiKey(keyId, e.currentTarget.value)}
+                />
+            </BotSettingsProviderSection>
+        {/each}
     </div>
 </div>

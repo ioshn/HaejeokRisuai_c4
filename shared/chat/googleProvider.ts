@@ -308,7 +308,10 @@ function applyGoogleThinkingConfig(
   }
 
   const thinkingConfig = generationConfig.thinkingConfig;
-  if (!thinkingConfig) return;
+  if (!thinkingConfig) {
+    generationConfig.thinkingConfig = { includeThoughts: true };
+    return;
+  }
 
   if (thinkingConfig.thinkingLevel === "minimal" && options.thinkingNoMinimal) {
     thinkingConfig.thinkingLevel = "low";

@@ -94,7 +94,10 @@ function resolveCustomModelOverrides(
   const customModel = settings.customModels?.find(
     (item) => item.id === aiModel,
   );
-  return { customURL: customModel?.url, key: customModel?.key };
+  return {
+    customURL: customModel?.url || undefined,
+    key: customModel?.key || undefined,
+  };
 }
 
 function allowsMultiGeneration(

@@ -1,6 +1,7 @@
 import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
 import { prepareProviderExecutionContext } from "@risuai/chat-core/providerContext.ts";
 import { getModelInfo, LLMFormat } from "../../model/modellist";
+import { applyRoleCustomFlagOverridesFromMap } from "./modelReasoningEffort";
 
 import type { requestDataArgument } from "./requestContracts";
 import {
@@ -31,6 +32,7 @@ const PROVIDER_SETTING_KEYS = [
   "useStreaming",
   "genTime",
   "customModels",
+  "roleCustomFlagOverrides",
 ] as const;
 
 type SqlStorage = Awaited<ReturnType<typeof getSqlStorage>>;
@@ -171,12 +173,26 @@ export async function prepareBrowserProviderContext(
   const sql = await getSqlStorage();
   const [settings, preset] = await readProviderContextData(sql);
 
+  const prepared = prepareProviderExecutionContext(
+    { ...arg, mode: model },
+    buildExecutionContextOptions(preset, settings, model),
+    (id) => {
+      const info = getModelInfo(id, {
+        customModels: settings.customModels,
+      });
+      return {
+        ...info,
+        flags: applyRoleCustomFlagOverridesFromMap(
+          info.flags,
+          settings.roleCustomFlagOverrides,
+          model,
+        ),
+      };
+    },
+  );
+
   return {
-    prepared: prepareProviderExecutionContext(
-      { ...arg, mode: model },
-      buildExecutionContextOptions(preset, settings, model),
-      getModelInfo,
-    ),
+    prepared,
     messageFormatting: buildMessageFormatting(preset),
   };
 }

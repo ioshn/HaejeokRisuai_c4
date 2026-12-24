@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { ArrowLeft, PlusIcon, TrashIcon, ChevronsUpDown, ChevronDown } from "@lucide/svelte";
+import { ArrowLeft, PlusIcon, ChevronsUpDown, ChevronDown } from "@lucide/svelte";
     import * as m from "src/paraglide/messages";
     import PromptDataItem from "src/lib/UI/PromptDataItem.svelte";
 import { tokenizePreset } from "src/ts/process/chat/prompt";
@@ -20,8 +20,6 @@ import { tokenizePreset } from "src/ts/process/chat/prompt";
     import TextAreaInput from "src/lib/UI/GUI/TextAreaInput.svelte";
     import SelectInput from "src/lib/UI/GUI/SelectInput.svelte";
     import OptionInput from "src/lib/UI/GUI/OptionInput.svelte";
-    import Accordion from "src/lib/UI/Accordion.svelte";
-    import ModelList from "src/lib/UI/ModelList.svelte";
     import { onDestroy, onMount } from "svelte";
 import { defaultAutoSuggestPrompt } from "@risuai/protocol/domain/defaultPrompts.ts";
     import AuxModelSelectors from './Model/AuxModelSelectors.svelte'
@@ -549,47 +547,5 @@ import { defaultAutoSuggestPrompt } from "@risuai/protocol/domain/defaultPrompts
     {#if !appSettings.auxModelUnderModelSettings}
         <AuxModelSelectors />
     {/if}
-
-    {#snippet fallbackModelList(arg:'model'|'memory'|'translate'|'emotion'|'otherAx')}
-        {#each Array.from(activePreset.fallbackModels[arg].keys()) as i (i)}
-            <span class="text-textcolor mt-4">
-                {m.model()} {i + 1}
-            </span>
-            <ModelList bind:value={activePreset.fallbackModels[arg][i]} blankable />
-        {/each}
-        <div class="flex gap-2">
-            <button class="bg-selected text-textcolor p-2 rounded-md" onclick={() => {
-                const value = activePreset.fallbackModels[arg]
-                value.push('')
-                activePreset.fallbackModels[arg] = value
-            }}><PlusIcon /></button>
-            <button class="bg-red-500 text-white p-2 rounded-md" onclick={() => {
-                const value = activePreset.fallbackModels[arg]
-                value.pop()
-                activePreset.fallbackModels[arg] = value
-            }}><TrashIcon /></button>
-        </div>
-    {/snippet}
-
-    <Accordion name={m.fallbackModel()} styled>
-        <Check bind:check={activePreset.fallbackWhenBlankResponse} name={m.fallbackWhenBlankResponse()} className="mt-4"/>
-        <Check bind:check={appSettings.doNotChangeFallbackModels} name={m.doNotChangeFallbackModels()} className="mt-4"/>
-
-        <Accordion name={m.model()} styled>
-            {@render fallbackModelList('model')}
-        </Accordion>
-        <Accordion name="Memory" styled>
-            {@render fallbackModelList('memory')}
-        </Accordion>
-        <Accordion name="Translations" styled>
-            {@render fallbackModelList('translate')}
-        </Accordion>
-        <Accordion name="Emotion" styled>
-            {@render fallbackModelList('emotion')}
-        </Accordion>
-        <Accordion name="OtherAx" styled>
-            {@render fallbackModelList('otherAx')}
-        </Accordion>
-    </Accordion>
 
 {/if}

@@ -19,6 +19,7 @@ import {
   applyParameters,
   getAdditionalParameters,
 } from "./shared";
+import { getModelReasoningEffort } from "./modelReasoningEffort";
 import { readPresetFields } from "./openAI/shared";
 import { requestClaudeHTTP } from "./anthropic/http";
 import { requestClaudeBatch } from "./anthropic/batch";
@@ -424,11 +425,22 @@ async function prepareClaudeRequest(
   await expandAnthropicChatToolCalls(claudeChat);
   const finalChat = selectFinalClaudeChat(claudeChat, aiModel);
   const body = await buildClaudeBody(arg, finalChat, systemPrompt);
+  const explicitModelEffort = await getModelReasoningEffort(
+    aiModel,
+    arg.modelInfo,
+    arg.mode,
+  );
+  const effectiveThinkingType =
+    explicitModelEffort &&
+    config.thinkingTypeSetting === "off" &&
+    arg.modelInfo.flags.includes(LLMFlags.claudeAdaptiveThinking)
+      ? "adaptive"
+      : config.thinkingTypeSetting;
   applyClaudeThinking(
     body,
     arg,
-    config.thinkingTypeSetting,
-    config.adaptiveThinkingEffort,
+    effectiveThinkingType,
+    explicitModelEffort ?? config.adaptiveThinkingEffort,
   );
   if (systemPrompt === "") delete body.system;
 
@@ -469,6 +481,24 @@ async function executeClaudeHttpBranch(
     additionalParams.length > 0
       ? applyAdditionalParameters(body, headers, additionalParams)
       : body;
+  const explicitModelEffort = await getModelReasoningEffort(
+    state.aiModel,
+    arg.modelInfo,
+    arg.mode,
+  );
+  if (
+    explicitModelEffort &&
+    arg.modelInfo.flags.includes(LLMFlags.claudeAdaptiveThinking)
+  ) {
+    let effort = explicitModelEffort;
+    if (
+      effort === "xhigh" &&
+      !arg.modelInfo.flags.includes(LLMFlags.claudeXHighEffort)
+    ) {
+      effort = "high";
+    }
+    finalBody.output_config = { ...(finalBody.output_config ?? {}), effort };
+  }
   applyClaudeBetas(headers, finalBody, config, hasCustomBeta);
 
   if (arg.previewBody) {
@@ -505,7 +535,10 @@ export async function requestClaude(
   if (!prepared.ok) return prepared.response;
   const { state } = prepared;
   const bedrock = arg.modelInfo.format === LLMFormat.AWSBedrockClaude;
-  const additionalParams = await getAdditionalParameters(state.aiModel);
+  const additionalParams = await getAdditionalParameters(
+    state.aiModel,
+    arg.modelInfo,
+  );
   const hasCustomBeta = hasCustomAnthropicBeta(additionalParams);
 
   if (bedrock && state.aiModel !== "reverse_proxy") {

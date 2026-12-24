@@ -29,6 +29,7 @@ import type { ModelModeExtended } from "./shared";
 import { getModules } from "../modules/modules";
 import { resolveModuleRequestRules } from "../modules/moduleRequestRules";
 import { captureModuleRequest } from "../modules/moduleRequestCapture";
+import { resolveChatBoundModel } from "./chatModelBinding";
 
 const CHAT_READ_KEYS: [keyof ChatFields, ...(keyof ChatFields)[]] = [
   "id",
@@ -59,6 +60,8 @@ const CHAT_READ_KEYS: [keyof ChatFields, ...(keyof ChatFields)[]] = [
   "onboardingDone",
   "btwSessions",
   "activeBtwSessionId",
+  "bindedBotPreset",
+  "modelBinding",
 ];
 
 const triggerMultiModalSchema = z.object({
@@ -287,23 +290,21 @@ async function resolveRequestCharacterForChat(
 }
 
 async function loadRequestChatIfNeeded(options: {
-  useModuleRules: boolean;
-  requestCharacter: CharacterFields | character | undefined;
   selectedChatId: string | undefined;
   arg: requestDataArgument;
   sql: ISqlStorage;
-}): Promise<Pick<ChatFields, "id" | "modules" | "bindedPersona"> | undefined> {
-  const { useModuleRules, requestCharacter, selectedChatId, arg, sql } =
-    options;
-  if (!useModuleRules || !requestCharacter || !selectedChatId) return undefined;
-  if (arg.triggerTarget && selectedChatId !== arg.triggerTarget.chatId) {
-    return undefined;
-  }
+}): Promise<
+  Pick<ChatFields, "id" | "modules" | "bindedPersona" | "modelBinding"> | undefined
+> {
+  const { selectedChatId, arg, sql } = options;
+  const targetChatId = arg.triggerTarget?.chatId ?? selectedChatId;
+  if (!targetChatId) return undefined;
   return await sql.chat.read(
-    selectedChatId,
+    targetChatId,
     "id",
     "modules",
     "bindedPersona",
+    "modelBinding",
   );
 }
 
@@ -458,6 +459,9 @@ async function executeChatAttempt(
     abortSignal,
   );
   await applyAfterResponsePlugins(response, arg, model);
+  if (selectedModel && !response.model) {
+    response.model = selectedModel;
+  }
   return response;
 }
 
@@ -488,12 +492,13 @@ async function loadChatRuntime(
     !arg.moduleSandboxGroupId &&
     (model === "submodel" || model === "otherAx");
   const requestChat = await loadRequestChatIfNeeded({
-    useModuleRules,
-    requestCharacter,
     selectedChatId,
     arg,
     sql,
   });
+  const boundModel = arg.staticModel
+    ? undefined
+    : resolveChatBoundModel(requestChat, model);
   const ruleModules = await loadRuleModules({
     useModuleRules,
     requestCharacter,
@@ -501,7 +506,7 @@ async function loadChatRuntime(
     requestChat,
   });
   const tools = arg.tools ?? (await getTools(toMcpCharacter(requestCharacter)));
-  return { requestCharacter, useModuleRules, ruleModules, tools };
+  return { requestCharacter, useModuleRules, ruleModules, tools, boundModel };
 }
 
 async function prepareChatExecution(
@@ -518,6 +523,9 @@ async function prepareChatExecution(
     sql,
     requestConfig.settings.enableModuleSubModel,
   );
+  if (runtime.boundModel && !arg.staticModel) {
+    arg.staticModel = runtime.boundModel;
+  }
 
   if (arg.escape) {
     arg.useStreaming = false;
@@ -525,20 +533,9 @@ async function prepareChatExecution(
   }
 
   const originalFormated = cloneAndUnescapeFormated(arg.formated);
-  const configuredModel = resolveConfiguredModel({
-    arg,
-    presetConfig,
-    model,
-    useModuleRules: runtime.useModuleRules,
-    ruleModules: runtime.ruleModules,
-    originalFormated,
-  });
-  const attemptModels = [
-    "",
-    ...presetConfig.fallBackModels.filter(
-      (fallback) => fallback && fallback !== configuredModel,
-    ),
-  ];
+  // Fallback models are intentionally disabled: always call the active/bound
+  // model directly (retry policy still applies via executeChatRequestFallbacks).
+  const attemptModels = [""];
   const attemptBase: Omit<ChatAttemptOptions, "fallbackModel"> = {
     arg,
     model,
@@ -569,7 +566,7 @@ export async function requestChatData(
       fallbackModels: prepared.attemptModels,
       requestRetries: prepared.settings.requestRetrys,
       antiServerOverloads: prepared.settings.antiServerOverloads,
-      fallbackWhenBlankResponse: prepared.presetConfig.fallbackWhenBlankResponse,
+      fallbackWhenBlankResponse: false,
       bannedCharacterSets: prepared.settings.banCharacterset,
     },
     {

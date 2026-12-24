@@ -21,6 +21,7 @@ import {
   applyAdditionalParameters,
   getAdditionalParameters,
 } from "../shared";
+import { applyModelReasoningEffort } from "../modelReasoningEffort";
 import type { LocalNetworkRequestOptions } from "./shared";
 import { getLocalNetworkRequestOptions } from "./shared";
 import {
@@ -288,13 +289,18 @@ export async function requestOpenAIResponseAPI(
   const { requestURL, risuIdentify } = await getResponsesRequestURL(arg);
   const headers = await buildResponsesHeaders(arg, risuIdentify);
 
-  if (aiModel === "reverse_proxy" || aiModel.startsWith("xcustom:::")) {
-    body = applyAdditionalParameters(
-      body,
-      headers,
-      await getAdditionalParameters(aiModel),
-    );
-  }
+  body = applyAdditionalParameters(
+    body,
+    headers,
+    await getAdditionalParameters(aiModel, arg.modelInfo),
+  );
+  body = (await applyModelReasoningEffort(
+    body as Record<string, unknown>,
+    aiModel,
+    arg.modelInfo,
+    "reasoning.effort",
+    arg.mode,
+  )) as typeof body;
   if (!arg.useStreaming) body.stream = false;
 
   const [localNetworkOptions, streamingLocalNetworkOptions] =

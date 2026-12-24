@@ -263,7 +263,12 @@
                     }
                 }}
             >
-                <span class="text-left">{model.name || "Unnamed"}</span>
+                <span class="text-left">
+                    {#if model.providerGroup}
+                        <span class="text-xs px-1.5 py-0.5 mr-1.5 rounded bg-textcolor/10 text-textcolor2">{model.providerGroup}</span>
+                    {/if}
+                    {model.name || "Unnamed"}
+                </span>
                 <div class="flex items-center gap-1">
                     <Button size="sm" styled="outlined" onclick={moveModelButtonHandler(index, -1)}>
                         <ArrowUp />
@@ -280,6 +285,16 @@
             <div class="flex flex-col border border-selected p-2 rounded-b-md overflow-x-auto">
             <span class="text-textcolor mt-4">{m.name()}</span>
             <TextInput size="sm" bind:value={models[index].name} oninput={() => void saveModels()}/>
+            <span class="text-textcolor mt-4">Provider Group (Optional)</span>
+            <TextInput
+                size="sm"
+                value={models[index].providerGroup ?? ""}
+                oninput={(e) => {
+                    models[index].providerGroup = e.currentTarget.value || undefined
+                    void saveModels()
+                }}
+                placeholder="e.g. Vercel AI Gateway, Cerebras, OpenAI..."
+            />
             <span class="text-textcolor mt-4">{m.proxyRequestModel()}</span>
             <TextInput size="sm" bind:value={models[index].internalId} oninput={() => void saveModels()}/>
             <span class="text-textcolor mt-4">URL</span>

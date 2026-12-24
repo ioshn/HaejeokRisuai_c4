@@ -35,8 +35,14 @@ export const botSettingKeys = [
   "useLegacyGUI",
   "streamGeminiThoughts",
   "reverseProxyOobaMode",
+  "doNotChangeMainAndSubModels",
   "doNotChangeSeperateModels",
   "hideApiKey",
+  "OaiCompAPIKeys",
+  "modelAdditionalParams",
+  "modelReasoningEffort",
+  "roleCustomFlagOverrides",
+  "customModels",
   "google",
   "vertexClientEmail",
   "vertexPrivateKey",
@@ -76,11 +82,21 @@ export type BotSettingKey = (typeof botSettingKeys)[number];
 /** Bot settings with fields that are optional in storage widened to required. 저장소에서 선택적인 필드를 필수로 넓힌 봇 설정. */
 export type BotSettings = Omit<
   Pick<SettingFields, BotSettingKey>,
-  "mistralKey" | "echoMessage" | "echoDelay"
+  | "mistralKey"
+  | "echoMessage"
+  | "echoDelay"
+  | "doNotChangeMainAndSubModels"
+  | "modelAdditionalParams"
+  | "modelReasoningEffort"
+  | "roleCustomFlagOverrides"
 > & {
   mistralKey: string;
   echoMessage: string;
   echoDelay: number;
+  doNotChangeMainAndSubModels: boolean;
+  modelAdditionalParams: Record<string, string>;
+  modelReasoningEffort: Record<string, string>;
+  roleCustomFlagOverrides: NonNullable<SettingFields["roleCustomFlagOverrides"]>;
 };
 
 /** Role of an auxiliary model override. 보조 모델 재정의의 역할. */
@@ -237,8 +253,14 @@ export function createBotSettingsDefaults(): BotSettings {
     useLegacyGUI: false,
     streamGeminiThoughts: false,
     reverseProxyOobaMode: false,
-    doNotChangeSeperateModels: false,
+    doNotChangeMainAndSubModels: true,
+    doNotChangeSeperateModels: true,
     hideApiKey: false,
+    OaiCompAPIKeys: {},
+    modelAdditionalParams: {},
+    modelReasoningEffort: {},
+    roleCustomFlagOverrides: { main: {}, sub: {} },
+    customModels: [],
     google: { accessToken: "", projectId: "" },
     vertexClientEmail: "",
     vertexPrivateKey: "",

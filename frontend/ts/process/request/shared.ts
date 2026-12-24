@@ -3,6 +3,7 @@ import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
 import type { PresetSettings } from "@risuai/protocol/domain/presetSchema.ts";
 import type { SeparateParameters } from "@risuai/protocol/domain/database.ts";
 import type { JsonValue } from "@risuai/protocol/json.ts";
+import type { LLMModel } from "src/ts/model/types";
 
 import { parseAdditionalParamJsonValue } from "./additionalParams";
 
@@ -130,17 +131,45 @@ async function readCustomModelAdditionalParameters(
 
 export async function getAdditionalParameters(
   aiModel?: string,
+  modelInfo?: LLMModel | null,
 ): Promise<[string, string][]> {
   if (!aiModel) return [];
 
   const sql = await getSqlStorage();
-  if (aiModel === "reverse_proxy") {
-    return await readSettingAdditionalParameters(sql);
-  }
-  if (aiModel.startsWith("xcustom:::")) {
-    return await readCustomModelAdditionalParameters(sql, aiModel);
-  }
-  return await readApplyAllAdditionalParameters(sql);
+  const activePreset = await sql.preset.active.get();
+  const targetPresetId =
+    activePreset?.id ??
+    (await sql.preset.list({ offset: 0, limit: 1 })).at(0)?.id ??
+    null;
+
+  const [sharedParams, presetAdditionalParams, modelAdditionalParams] =
+    await Promise.all([
+      aiModel === "reverse_proxy"
+        ? readSettingAdditionalParameters(sql)
+        : aiModel.startsWith("xcustom:::")
+          ? readCustomModelAdditionalParameters(sql, aiModel)
+          : readApplyAllAdditionalParameters(sql),
+      targetPresetId
+        ? sql.preset
+            .read(targetPresetId, "presetAdditionalParams")
+            .then((r) => r.presetAdditionalParams ?? "")
+        : Promise.resolve(""),
+      sql.setting.get("modelAdditionalParams"),
+    ]);
+
+  const perModelRaw =
+    modelAdditionalParams?.[aiModel] ??
+    (modelInfo?.id && modelInfo.id !== aiModel
+      ? modelAdditionalParams?.[modelInfo.id]
+      : undefined);
+
+  return [
+    ...sharedParams,
+    ...(presetAdditionalParams
+      ? parseCustomModelParameterLines(presetAdditionalParams)
+      : []),
+    ...(perModelRaw ? parseCustomModelParameterLines(perModelRaw) : []),
+  ];
 }
 
 function parseAdditionalParamLiteral(rawValue: string): JsonValue {

@@ -19,7 +19,8 @@
     CheckIcon,
     LayersIcon,
     RotateCcwIcon,
-    ChevronDownIcon
+    ChevronDownIcon,
+    TrashIcon
   } from "@lucide/svelte";
   import { isLight } from 'src/ts/gui/colorscheme';
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -78,12 +79,18 @@
         models.push({
           id: cm.id,
           name: cm.name || "Custom Model",
-          fullName: `Custom: ${cm.name || cm.id}`,
+          fullName: cm.providerGroup
+            ? `${cm.providerGroup}: ${cm.name || cm.internalId || cm.id}`
+            : `Custom: ${cm.name || cm.id}`,
+          internalID: cm.internalId || cm.name || cm.id,
           provider: LLMProvider.AsIs,
-          flags: [],
-          format: LLMFormat.OpenAICompatible,
+          providerGroup: cm.providerGroup,
+          keyIdentifier: cm.keyIdentifier,
+          endpoint: cm.url || undefined,
+          flags: cm.flags ?? [],
+          format: cm.format ?? LLMFormat.OpenAICompatible,
           parameters: [],
-          tokenizer: LLMTokenizer.Unknown,
+          tokenizer: cm.tokenizer ?? LLMTokenizer.Unknown,
           recommended: true
         });
       }
@@ -98,10 +105,39 @@
     });
   });
 
-  // Providers list
+  // Providers list (including provider-assigned custom models)
   let providerGroups = $derived.by(() => {
-    return getModelList({ recommendedOnly: false, groupedByProvider: true });
+    const baseGroups = getModelList({ recommendedOnly: false, groupedByProvider: true });
+    const map = new SvelteMap<string, LLMModel[]>();
+    for (const g of baseGroups) {
+      if (g.providerName === '@as-is') continue;
+      map.set(g.providerName, [...g.models]);
+    }
+    if (customModels.length > 0) {
+      for (const cm of customModels) {
+        if (!cm.providerGroup) continue;
+        const arr = map.get(cm.providerGroup) ?? [];
+        arr.push({
+          id: cm.id,
+          name: cm.name || "Custom Model",
+          provider: LLMProvider.AsIs,
+          providerGroup: cm.providerGroup,
+          flags: cm.flags ?? [],
+          format: cm.format ?? LLMFormat.OpenAICompatible,
+          parameters: [],
+          tokenizer: cm.tokenizer ?? LLMTokenizer.Unknown,
+        });
+        map.set(cm.providerGroup, arr);
+      }
+    }
+    return [...map.entries()].map(([providerName, models]) => ({ providerName, models }));
   });
+
+  async function removeCustomModel(modelId: string) {
+    const sql = await getSqlStorage();
+    const current = (await sql.setting.get("customModels")) ?? [];
+    await sql.setting.set("customModels", current.filter(item => item.id !== modelId));
+  }
 
   function hasVision(model: LLMModel): boolean {
     return model.flags.includes(LLMFlags.hasImageInput);
@@ -109,10 +145,13 @@
 
   function hasThinking(model: LLMModel): boolean {
     return model.flags.includes(LLMFlags.claudeThinking) ||
+      model.flags.includes(LLMFlags.claudeAdaptiveThinking) ||
       model.flags.includes(LLMFlags.geminiThinking) ||
+      model.flags.includes(LLMFlags.geminiThinkingLevel) ||
       model.flags.includes(LLMFlags.deepSeekThinkingInput) ||
       model.flags.includes(LLMFlags.deepSeekThinkingOutput) ||
-      model.flags.includes(LLMFlags.deepSeekThinkingToggle);
+      model.flags.includes(LLMFlags.deepSeekThinkingToggle) ||
+      (model.parameters?.includes('reasoning_effort') ?? false);
   }
 
   function hasStreaming(model: LLMModel): boolean {
@@ -120,40 +159,25 @@
   }
 
   function isCustomOrPlugin(model: LLMModel): boolean {
-    return model.id.startsWith('custom') || model.id.startsWith('plugin') || model.provider === LLMProvider.AsIs;
+    return model.id.startsWith('xcustom:::') || model.id.startsWith('custom') || model.id.startsWith('plugin') || (!model.providerGroup && model.provider === LLMProvider.AsIs);
   }
 
-  /**
-   * Checks whether a model matches the lowercased search query.
-   * 모델이 소문자로 변환된 검색어와 일치하는지 확인함.
-   *
-   * @param model - Model to inspect. 검사할 모델.
-   * @param query - Lowercased search query. 소문자로 변환된 검색어.
-   * @returns `true` when the model matches the query. 검색어 일치 시 `true`.
-   */
   function matchesSearchQuery(model: LLMModel, query: string): boolean {
-    const providerName = (ProviderNames.get(model.provider) || '').toLowerCase();
+    const providerName = (model.providerGroup || ProviderNames.get(model.provider) || '').toLowerCase();
     return model.name.toLowerCase().includes(query) ||
       (model.fullName?.toLowerCase().includes(query) ?? false) ||
+      (model.internalID?.toLowerCase().includes(query) ?? false) ||
       model.id.toLowerCase().includes(query) ||
       providerName.includes(query);
   }
 
-  /**
-   * Filters models by the selected provider or special provider bucket.
-   * 선택한 공급자 또는 특수 공급자 버킷으로 모델을 필터링함.
-   *
-   * @param models - Models to filter. 필터링할 모델 목록.
-   * @param provider - Selected provider filter value. 선택한 공급자 필터 값.
-   * @returns Models matching the provider filter. 공급자 필터와 일치하는 모델 목록.
-   */
   function filterByProvider(models: LLMModel[], provider: string): LLMModel[] {
     if (provider === 'all') return models;
     if (provider === 'custom') return models.filter(m => m.id.startsWith('xcustom:::'));
     if (provider === 'Plugins') {
-      return models.filter(m => m.id.startsWith('plugin') || ProviderNames.get(m.provider) === provider);
+      return models.filter(m => m.id.startsWith('plugin') || (m.providerGroup || ProviderNames.get(m.provider)) === provider);
     }
-    return models.filter(m => (ProviderNames.get(m.provider) || 'Unknown') === provider);
+    return models.filter(m => (m.providerGroup || ProviderNames.get(m.provider) || 'Unknown') === provider);
   }
 
   /**
@@ -212,11 +236,11 @@
       list = list.filter(m => m.recommended === true || m.id.startsWith('pluginmodel:::'));
     }
 
-    // Custom models are separated out of the regular provider flow
+    // Unassigned custom models form their own section; provider-assigned custom models stay with their provider
     const customModelsDisplayed = (selectedProvider === 'all' || selectedProvider === 'custom')
-      ? list.filter(m => m.id.startsWith('xcustom:::'))
+      ? list.filter(m => m.id.startsWith('xcustom:::') && (!m.providerGroup || selectedProvider === 'custom'))
       : [];
-    list = list.filter(m => !m.id.startsWith('xcustom:::'));
+    list = list.filter(m => !(m.id.startsWith('xcustom:::') && (!m.providerGroup || selectedProvider === 'custom')));
 
     return { main: list, custom: customModelsDisplayed };
   });
@@ -228,6 +252,7 @@
   function getProviderDisplayName(model: LLMModel): string {
     if (model.id.startsWith('plugin')) return 'Plugin';
     if (model.id.startsWith('horde:::')) return 'Horde';
+    if (model.providerGroup) return model.providerGroup;
     if (model.id.startsWith('xcustom:::')) return m.customModels() || "Custom Models";
     return ProviderNames.get(model.provider) || 'AI';
   }
@@ -489,7 +514,9 @@
                         <span class="truncate text-[13px] font-semibold leading-tight text-textcolor" title={model.fullName || model.name}>
                           {model.name}
                         </span>
-                        {#if model.recommended}
+                        {#if model.id.startsWith('xcustom:::')}
+                          <span class="rounded bg-selected/60 px-1 py-0.5 text-[9px] font-bold text-textcolor shrink-0">Custom</span>
+                        {:else if model.recommended}
                           <span title="Recommended" class="inline-flex shrink-0 items-center text-textcolor2/70">
                             <SparkleIcon size={11} />
                           </span>
@@ -512,6 +539,19 @@
                         <span class="inline-flex rounded p-1" title="Streaming" aria-label="Streaming">
                           <ZapIcon size={11} />
                         </span>
+                      {/if}
+                      {#if model.id.startsWith('xcustom:::')}
+                        <button
+                          class="rounded p-1 text-textcolor2/40 transition-colors hover:text-draculared"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void removeCustomModel(model.id);
+                          }}
+                          title="Delete Custom Model"
+                          aria-label="Delete Custom Model"
+                        >
+                          <TrashIcon size={13} />
+                        </button>
                       {/if}
                       <button
                         class="rounded p-1 text-textcolor2/35 transition-colors hover:text-textcolor"

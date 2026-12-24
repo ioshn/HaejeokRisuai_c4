@@ -32,6 +32,10 @@ import {
   applyParameters,
   getAdditionalParameters,
 } from "../shared";
+import {
+  applyModelReasoningEffort,
+  getModelReasoningEffort,
+} from "../modelReasoningEffort";
 import { getLocalNetworkRequestOptions, readPresetFields } from "./shared";
 import type { JsonValue } from "@risuai/protocol/json.ts";
 import type { OpenAIChatExtra, OpenAIRequestBody } from "./types";
@@ -430,8 +434,25 @@ async function finalizeModernRequest(
   let result = applyAdditionalParameters(
     body,
     headers,
-    await getAdditionalParameters(arg.aiModel),
+    await getAdditionalParameters(arg.aiModel, arg.modelInfo),
   );
+  // Per-model reasoning effort overrides additionalParams & preset default.
+  result = await applyModelReasoningEffort(
+    result as Record<string, unknown>,
+    arg.aiModel,
+    arg.modelInfo,
+    undefined,
+    arg.mode,
+  ) as OpenAIRequestBody;
+  if (
+    arg.modelInfo.flags.includes(LLMFlags.deepSeekThinkingToggle) &&
+    (await getModelReasoningEffort(arg.aiModel, arg.modelInfo, arg.mode))
+  ) {
+    const thinking = (result as Record<string, unknown>).thinking;
+    if (thinking && typeof thinking === "object") {
+      (thinking as Record<string, unknown>).type = "enabled";
+    }
+  }
   if (!arg.useStreaming) result = { ...result, stream: false };
   if (
     (config.settings.openAIFlexProcessing ?? false) &&

@@ -11,11 +11,13 @@ import { normalizePromptTemplate } from "./promptTemplateNormalization";
 const clone = rfdc();
 
 export interface PresetApplyPolicy {
+  doNotChangeMainAndSubModels?: boolean;
   doNotChangeSeperateModels: boolean;
   doNotChangeFallbackModels: boolean;
   disableSeperateParameterChangeOnPresetChange: boolean;
 }
 export const defaultPresetApplyPolicy: PresetApplyPolicy = {
+  doNotChangeMainAndSubModels: false,
   doNotChangeSeperateModels: false,
   doNotChangeFallbackModels: false,
   disableSeperateParameterChangeOnPresetChange: false,
@@ -67,6 +69,25 @@ export function createPresetSettingsState(
   return state;
 }
 
+/** Values preserved across preset switches when main/sub model retention is enabled. */
+export function getMainAndSubModelSettings(state: Partial<PresetSettings>) {
+  return {
+    apiType: state.apiType,
+    aiModel: state.aiModel,
+    subModel: state.subModel,
+    openrouterRequestModel: state.openrouterRequestModel,
+    openrouterSubRequestModel: state.openrouterSubRequestModel,
+    openrouterProvider: state.openrouterProvider,
+    proxyRequestModel: state.proxyRequestModel,
+    customProxyRequestModel: state.customProxyRequestModel,
+    customProxySubRequestModel: state.customProxySubRequestModel,
+    forceReplaceUrl: state.forceReplaceUrl,
+    proxyKey: state.proxyKey,
+    customAPIFormat: state.customAPIFormat,
+    currentPluginProvider: state.currentPluginProvider,
+  };
+}
+
 /** Values stored globally when excluded from the active preset document. */
 export function getSeparateModelSettings(state: PresetSettings) {
   return {
@@ -89,6 +110,15 @@ export function applyPresetSettings(
     incoming,
     previous,
   );
+
+  if (policy.doNotChangeMainAndSubModels) {
+    const mainSub = clone(getMainAndSubModelSettings(previous));
+    for (const [key, value] of Object.entries(mainSub)) {
+      if (value !== undefined) {
+        Object.assign(state, { [key]: value });
+      }
+    }
+  }
 
   if (policy.doNotChangeSeperateModels) {
     const separate = clone(getSeparateModelSettings(previous));

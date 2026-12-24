@@ -64,6 +64,14 @@ export interface LLMModel {
   recommended?: boolean;
   keyIdentifier?: string;
   endpoint?: string;
+  /** Custom provider group display name (used by PocketRisu registry gateways, e.g. Vercel AI Gateway). */
+  providerGroup?: string;
+  /** True when this entry came from the PocketRisu model registry. */
+  fromPocketRegistry?: boolean;
+  /** JSON path for reasoning effort override (e.g. "reasoning.effort", "reasoning_effort", "thinkingConfig.thinkingLevel"). */
+  reasoningEffortPath?: string;
+  /** Allowed reasoning effort values for this model (e.g. ["low", "medium", "high"]). */
+  reasoningEffortOptions?: string[];
 }
 
 /**
