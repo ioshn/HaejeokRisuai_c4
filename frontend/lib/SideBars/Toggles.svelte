@@ -17,6 +17,20 @@ import type { PromptItem } from "@risuai/protocol/domain/promptTypes.ts";
     import TextInput from "../UI/GUI/TextInput.svelte";
     import CustomSideBar from "./CustomSidebar.svelte";
     import { getGlobalChatVar, isLocallyHandledGlobalChatVar, removeLocallyHandledGlobalChatVar, setGlobalChatVar } from "src/ts/parser/chatVar.svelte";
+    import { FolderOpenIcon, PinIcon } from "@lucide/svelte";
+    import { alertConfirm, alertSelect } from "src/ts/gui/alert";
+    import { openTogglePresetList } from "src/ts/core/stores.svelte";
+    import {
+        pinTogglesToChat,
+        snapshotToggleValues,
+        unpinTogglesFromChat,
+    } from "src/ts/chatBindings";
+    import {
+        bindButtonClass,
+        bindIconButtonClass,
+        bindSetClass,
+        bindUnsetClass,
+    } from "./bindButton";
 
     interface Props {
         noContainer?: boolean
@@ -47,13 +61,14 @@ import type { PromptItem } from "@risuai/protocol/domain/promptTypes.ts";
             return false
         })
 
-    const settingsKeys = ["jailbreakToggle", "supaModelType", "hanuraiEnable", "hypaV3", "hypaMemory"] as const;
+    const settingsKeys = ["jailbreakToggle", "supaModelType", "hanuraiEnable", "hypaV3", "hypaMemory", "defaultToggleValues"] as const;
     const settingsDefaults = {
         jailbreakToggle: false,
         supaModelType: "none",
         hanuraiEnable: false,
         hypaV3: false,
         hypaMemory: false,
+        defaultToggleValues: undefined as Record<string, string> | undefined,
     };
     const settingsQuery = createSqlQuery({
         query: async () => {
@@ -152,6 +167,40 @@ import type { PromptItem } from "@risuai/protocol/domain/promptTypes.ts";
     const getGlobalChatVarNH = (key: string) => {
         const value = getGlobalChatVar(key)
         return value === 'null' ? '' : value
+    }
+
+    let isPinned = $derived(activeChatQuery.data?.useLocallySetGlobalVariables ?? false);
+    let hasDefaultToggles = $derived(Boolean(settings.defaultToggleValues));
+
+    async function handleTogglePin() {
+        const chatId = activeSelection.chatId;
+        if (!chatId) return;
+        if (isPinned) {
+            if (!(await alertConfirm(m.togglePinRemove()))) return;
+            await unpinTogglesFromChat(chatId);
+        } else {
+            await pinTogglesToChat(chatId);
+        }
+    }
+
+    async function handleDefaultToggles() {
+        const sql = await getSqlStorage();
+        if (!hasDefaultToggles) {
+            if (!(await alertConfirm(m.toggleSetDefaultConfirm()))) return;
+            const values = await snapshotToggleValues();
+            await sql.setting.set("defaultToggleValues", values);
+            return;
+        }
+        const choice = await alertSelect([
+            m.toggleDefaultOverwrite(),
+            m.toggleDefaultClear(),
+        ]);
+        if (choice === "0") {
+            const values = await snapshotToggleValues();
+            await sql.setting.set("defaultToggleValues", values);
+        } else if (choice === "1") {
+            await sql.setting.set("defaultToggleValues", undefined);
+        }
     }
 </script>
 
@@ -283,17 +332,33 @@ import type { PromptItem } from "@risuai/protocol/domain/promptTypes.ts";
         </div>
     {/if}
     {#if charData}
-        <div class="flex mt-2 items-center w-full">
-            <CheckInput check={activeChatQuery.data?.useLocallySetGlobalVariables ?? false} name={m.localToggles()} onChange={() => {
-                void (async () => {
-                    const chatId = activeSelection.chatId;
-                    if (!chatId) return;
-                    const sql = await getSqlStorage();
-                    await sql.chat.update(chatId, {
-                        useLocallySetGlobalVariables: !(activeChatQuery.data?.useLocallySetGlobalVariables ?? false),
-                    });
-                })();
-            }} />
+        <div class="flex flex-col gap-1 mt-2 w-full shrink-0">
+            <div class="text-[11px] text-textcolor2 px-1">{m.toggleBindingLabel()}</div>
+            <div class="flex gap-1 items-stretch w-full">
+                <button
+                    type="button"
+                    class={`${bindButtonClass} flex-1 justify-start ${isPinned ? bindSetClass : bindUnsetClass}`}
+                    onclick={() => { void handleTogglePin(); }}
+                >
+                    <PinIcon size={16} />
+                    <span class="truncate">{isPinned ? m.togglePinnedLabel() : m.togglePinLabel()}</span>
+                </button>
+                <button
+                    type="button"
+                    class={bindIconButtonClass}
+                    title={m.togglePresetList()}
+                    onclick={() => { openTogglePresetList.set(true); }}
+                >
+                    <FolderOpenIcon size={16} />
+                </button>
+            </div>
+            <button
+                type="button"
+                class="text-xs text-textcolor2 hover:text-textcolor cursor-pointer py-1 text-left px-1"
+                onclick={() => { void handleDefaultToggles(); }}
+            >
+                {hasDefaultToggles ? m.toggleDefaultSavedButton() : m.toggleSaveAsDefaultButton()}
+            </button>
         </div>
     {/if}
 {/if}

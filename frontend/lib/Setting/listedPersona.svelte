@@ -5,12 +5,14 @@
     import { storageVersion } from "src/ts/storage/sql/storageEvents.svelte";
     import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
     import { changeUserPersona } from "src/ts/character/persona";
+    import { personaSelectCallback } from "src/ts/core/stores.svelte";
 
     interface Props {
         close?: () => void;
     }
 
     let { close = () => {} }: Props = $props();
+    let isBindingMode = $derived($personaSelectCallback !== null);
     let personas = $state<Array<{ id: string; position: number; name: string; note?: string }>>([]);
     const activePersonaQuery = createSqlQuery({
         domains: ["persona"],
@@ -53,8 +55,28 @@
                 </button>
             </div>
         </div>
-        {#each personas as persona (persona.id)}
+        {#if isBindingMode}
+            <button
+                onclick={() => {
+                    const cb = $personaSelectCallback;
+                    $personaSelectCallback = null;
+                    cb?.(-1);
+                    close();
+                }}
+                class="flex items-center text-textcolor2 hover:text-textcolor border-t-1 border-solid border-0 border-darkborderc p-2 cursor-pointer"
+            >
+                <span class="w-full text-left">{m.bindingInherit()}</span>
+            </button>
+        {/if}
+        {#each personas as persona, index (persona.id)}
             <button onclick={async () => {
+                const cb = $personaSelectCallback;
+                if (cb) {
+                    $personaSelectCallback = null;
+                    cb(index);
+                    close();
+                    return;
+                }
                 await changeUserPersona(persona.id)
                 close()
             }} class="flex items-center text-textcolor border-t-1 border-solid border-0 border-darkborderc p-2 cursor-pointer" class:bg-selected={persona.id === activePersonaId}>

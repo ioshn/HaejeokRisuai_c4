@@ -188,8 +188,25 @@ import type { loreBook } from "@risuai/protocol/domain/database.ts";
                 <span>{getLoreDisplayName(value)}</span>
             {/if}
         </button>
+        {#if value.mode !== 'folder' && !value.alwaysActive && settings.localActivationInGlobalLorebook && globalLore.includes(value)}
+            {@const locallyActive = isLocallyActivated(value)}
+            <button
+                type="button"
+                class="mr-1 cursor-pointer transition-opacity"
+                class:text-textcolor={locallyActive}
+                class:text-textcolor2={!locallyActive}
+                class:opacity-50={!locallyActive}
+                class:hover:opacity-100={!locallyActive}
+                title={m.alwaysActiveInChat()}
+                aria-label={m.alwaysActiveInChat()}
+                aria-pressed={locallyActive}
+                onclick={() => toggleLocalActive(!locallyActive, value)}
+            >
+                <BookCopyIcon size={20} />
+            </button>
+        {/if}
         <button
-            class="mr-1"
+            class="mr-1 cursor-pointer"
             class:text-textcolor2={!value.alwaysActive}
             class:text-textcolor={value.alwaysActive}
             onclick={() => {
@@ -221,9 +238,6 @@ import type { loreBook } from "@risuai/protocol/domain/database.ts";
             if (shouldRemove) {
                 const secondConfirm = await alertConfirm(m.removeConfirm() + (value.comment || 'Unnamed Folder'));
                 if (secondConfirm) {
-                    if (!open) {
-                        onClose();
-                    }
                     deactivateLocally(value);
                     onRemove();
                 }
@@ -239,9 +253,6 @@ import type { loreBook } from "@risuai/protocol/domain/database.ts";
         <button class="valuer" onclick={async () => {
             const d = await alertConfirm(m.removeConfirm() + getParentLoreName(value))
             if(d){
-                if(!open){
-                    onClose()
-                }
                 onRemove()
             }
         }}>

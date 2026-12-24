@@ -8,6 +8,9 @@
     ShowRealmFrameStore,
     openPresetList,
     openPersonaList,
+    openTogglePresetList,
+    presetSelectCallback,
+    personaSelectCallback,
     MobileGUI,
     MobileSideBar,
     CustomGUISettingMenuStore,
@@ -226,6 +229,7 @@
   const realmFrameLoader = () => import("./lib/UI/Realm/RealmFrame.svelte");
   const botPresetLoader = () => import("./lib/Setting/botpreset.svelte");
   const personaLoader = () => import("./lib/Setting/listedPersona.svelte");
+  const togglePresetLoader = () => import("./lib/Others/TogglePresetList.svelte");
   const bookmarkLoader = () => import("./lib/Others/BookmarkList.svelte");
   const messageSearchLoader = () => import("./lib/Others/MessageSearch.svelte");
   const hypaModalLoader = () => import("./lib/Others/HypaV3Modal.svelte");
@@ -561,6 +565,7 @@
       props={{
         close: () => {
           $openPresetList = false;
+          $presetSelectCallback = null;
         },
       }}
     />
@@ -571,6 +576,17 @@
       props={{
         close: () => {
           $openPersonaList = false;
+          $personaSelectCallback = null;
+        },
+      }}
+    />
+  {/if}
+  {#if $openTogglePresetList}
+    <LazyComponent
+      loader={togglePresetLoader}
+      props={{
+        close: () => {
+          $openTogglePresetList = false;
         },
       }}
     />

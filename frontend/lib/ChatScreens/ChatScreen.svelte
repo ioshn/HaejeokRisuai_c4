@@ -6,7 +6,7 @@
     import { trackSettingKeys } from "src/ts/storage/sql/storageEvents.svelte";
     import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
     import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
-    import { MobileGUI, selectedCharID } from "../../ts/core/stores.svelte";
+    import { MobileGUI, openModuleChatMenu, selectedCharID } from "../../ts/core/stores.svelte";
     import { CharEmotion } from "../../ts/character/stores.svelte";
     import ResizeBox from './ResizeBox.svelte'
     import DefaultChatScreen from "./DefaultChatScreen.svelte";
@@ -25,6 +25,12 @@
     let { detached = false }: Props = $props();
     let openChatList = $state(false)
     let openModuleList = $state(false)
+    $effect(() => {
+        if ($openModuleChatMenu) {
+            openModuleList = true
+            $openModuleChatMenu = false
+        }
+    })
 
     const settingsKeys = [
         "textScreenColor",

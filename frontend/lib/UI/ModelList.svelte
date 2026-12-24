@@ -19,6 +19,7 @@
     excludesPrefix?: string;
     noMargin?: boolean;
     noneText?: string;
+    triggerClass?: string;
   }
 
   let { 
@@ -28,7 +29,8 @@
     blankable, 
     excludesPrefix, 
     noMargin,
-    noneText
+    noneText,
+    triggerClass
   }: Props = $props();
 
   let openOptions = $state(false);
@@ -138,7 +140,7 @@
 <button 
   type="button"
   onclick={() => { openOptions = true; }}
-  class="drop-shadow-lg p-2.5 flex justify-center items-center rounded-md bg-darkbutton border-darkborderc border text-textcolor hover:bg-selected transition-colors text-sm cursor-pointer {noMargin ? '' : 'my-2'}"
+  class={triggerClass ?? `drop-shadow-lg p-2.5 flex justify-center items-center rounded-md bg-darkbutton border-darkborderc border text-textcolor hover:bg-selected transition-colors text-sm cursor-pointer ${noMargin ? '' : 'my-2'}`}
 >
-  {value ? getModelInfo(value).fullName || value : (noneText || m.none())}
+  <span class="truncate">{value ? getModelInfo(value, { customModels }).shortName || getModelInfo(value, { customModels }).fullName || value : (noneText || m.none())}</span>
 </button>

@@ -2,11 +2,17 @@
   import { tick } from "svelte";
   import { v4 } from "uuid";
   import type Sortable from "sortablejs";
-  import { PlusIcon } from "@lucide/svelte";
+  import { PlusIcon, PackageIcon } from "@lucide/svelte";
 
 import type { ChatFolder } from "@risuai/protocol/domain/database.ts";
 import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
-  import { selectedCharID } from "src/ts/core/stores.svelte";
+  import { openModuleChatMenu, selectedCharID } from "src/ts/core/stores.svelte";
+  import { newChatBindingDefaults } from "src/ts/chatBindings";
+  import { activatePresetWithPolicy } from "src/ts/storage/presets/presetService";
+  import ModelBind from "./ModelBind.svelte";
+  import PromptBind from "./PromptBind.svelte";
+  import PersonaBind from "./PersonaBind.svelte";
+  import { bindButtonClass } from "./bindButton";
   import { activeSelection, selectChat } from "src/ts/storage/sql/activeSelection.svelte";
   import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
   import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
@@ -82,8 +88,17 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
       const chatId = activeSelection.chatId;
       if (!chatId) return null;
       const sql = await getSqlStorage();
-      return sql.chat.read(chatId, "id", "bindedPersona");
+      return sql.chat.read(chatId, "id", "bindedPersona", "bindedBotPreset");
     },
+  });
+  let lastAppliedBoundPresetChatId = "";
+  $effect(() => {
+    const chat = activeChatQuery.data;
+    if (!chat?.id || chat.id === lastAppliedBoundPresetChatId) return;
+    lastAppliedBoundPresetChatId = chat.id;
+    if (chat.bindedBotPreset) {
+      void activatePresetWithPolicy(chat.bindedBotPreset);
+    }
   });
   const activePersonaQuery = createSqlQuery({
     domains: ["persona"],
@@ -629,7 +644,7 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
     isCurrent: boolean,
   ): Promise<void> => {
     const confirm = await alertConfirm(m.doYouWantToUnbindCurrentPersona());
-    if (confirm) return;
+    if (!confirm) return;
     await setChatPersonaBinding(chatId, "", isCurrent);
     void alertNormal(m.personaUnbindedSuccess());
   };
@@ -781,6 +796,10 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
       const sql = await getSqlStorage();
       const len = chats.length;
       const chat = await sql.chat.create(chaId, `New Chat ${len + 1}`, 0);
+      const bindingDefaults = await newChatBindingDefaults();
+      if (chat.id && Object.keys(bindingDefaults).length > 0) {
+        await sql.chat.update(chat.id, bindingDefaults);
+      }
       if (groupChar?.characters) {
         const memberIds = groupChar.characters;
         const docs = await sql.character.readMany(memberIds, ["firstMessage"]);
@@ -908,6 +927,19 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
 
     <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
       {#if activeSelection.chaId !== "§playground"}
+        <ModelBind />
+        <PromptBind />
+        <PersonaBind />
+        <button
+          type="button"
+          class={`${bindButtonClass} w-full justify-start mt-2`}
+          onclick={() => {
+            openModuleChatMenu.set(true);
+          }}
+        >
+          <PackageIcon size={16} />
+          <span class="truncate">{m.modules()}</span>
+        </button>
         <Toggles noContainer />
       {/if}
       {#if characterQuery.data?.type === "group"}

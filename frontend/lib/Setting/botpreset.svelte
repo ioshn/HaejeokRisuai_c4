@@ -1,18 +1,38 @@
 <script lang="ts">
-    import { alertCardExport, alertConfirm, alertError } from "../../ts/gui/alert";
+    import { alertCardExport, alertConfirm, alertError, alertInput, alertSelect } from "../../ts/gui/alert";
     import * as m from "src/paraglide/messages";
     import { changeToPreset, copyPreset, downloadPreset, importPreset } from "../../ts/storage/presets/presetService";
     import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
     import { trackSettingKeys } from "src/ts/storage/sql/storageEvents.svelte";
+    import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
     import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
     import { PRESET_SETTING_KEYS, createPresetSettings } from "@risuai/protocol/domain/presetSchema.ts";
-    import type { botPreset } from "@risuai/protocol/domain/database.ts";
+    import type { botPreset, PromptPresetFolder } from "@risuai/protocol/domain/database.ts";
     import type { PresetFields, PresetUpdate } from "@risuai/protocol/domain/preset.ts";
     import type { BotPresetSummary, StoredBotPreset } from "@risuai/storage-core/sqlStorage";
-    import { CopyIcon, Share2Icon, PencilIcon, HardDriveUploadIcon, PlusIcon, TrashIcon, XIcon, GitCompare } from "@lucide/svelte";
+    import {
+        CopyIcon,
+        Share2Icon,
+        PencilIcon,
+        HardDriveUploadIcon,
+        PlusIcon,
+        TrashIcon,
+        XIcon,
+        GitCompare,
+        ChevronDownIcon,
+        ChevronRightIcon,
+        ChevronUpIcon,
+        FolderIcon,
+        FolderInputIcon,
+        FolderPlusIcon,
+    } from "@lucide/svelte";
+    import { v4 } from "uuid";
+    import { get } from "svelte/store";
+    import { SvelteSet } from "svelte/reactivity";
+    import { groupByFolder } from "src/ts/folders";
     import TextInput from "../UI/GUI/TextInput.svelte";
     import { prebuiltPresets } from "src/ts/process/templates/templates";
-    import { ShowRealmFrameStore } from "src/ts/core/stores.svelte";
+    import { ShowRealmFrameStore, presetSelectCallback } from "src/ts/core/stores.svelte";
     import PromptDiffModal from "../Others/PromptDiffModal.svelte";
     import { RISU_PRESET_DRAG_TYPE } from "src/ts/gui/dragTypes";
     import { safeStructuredClone } from "src/ts/util/polyfill";
@@ -63,8 +83,16 @@
         return created.id;
     }
 
-    const settingsKeys = ["showPromptComparison"] as const;
-    const settingsDefaults = { showPromptComparison: false };
+    const settingsKeys = [
+        "showPromptComparison",
+        "promptPresetFolders",
+        "promptPresetFolderAssignments",
+    ] as const;
+    const settingsDefaults = {
+        showPromptComparison: false,
+        promptPresetFolders: [] as PromptPresetFolder[],
+        promptPresetFolderAssignments: {} as Record<string, string>,
+    };
     const settingsQuery = createSqlQuery({
         query: async () => {
             trackSettingKeys(settingsKeys);
@@ -75,6 +103,15 @@
     const settings = $derived({
         ...settingsDefaults,
         ...(settingsQuery.data ?? {}),
+    });
+    const currentChatBindingQuery = createSqlQuery({
+        domains: ["chat"],
+        query: async () => {
+            const chatId = activeSelection.chatId;
+            if (!chatId) return null;
+            const sql = await getSqlStorage();
+            return sql.chat.read(chatId, "bindedBotPreset");
+        },
     });
     const presetQuery = createSqlQuery({
         domains: ["preset"],
@@ -123,10 +160,122 @@
 
     let { close = () => {} }: Props = $props();
 
+    $effect(() => {
+        return () => {
+            presetSelectCallback.set(null);
+        };
+    });
+
+    const bindingMode = $derived($presetSelectCallback !== null);
+    const highlightId = $derived(
+        bindingMode
+            ? (currentChatBindingQuery.data?.bindedBotPreset ?? "")
+            : presetMeta.activeId,
+    );
+    const activePresetName = $derived(
+        presetMeta.summaries.find((preset) => preset.id === presetMeta.activeId)
+            ?.name ?? m.none(),
+    );
+
+    function select(index: number) {
+        const callback = get(presetSelectCallback);
+        if (callback) {
+            presetSelectCallback.set(null);
+            callback(index);
+        } else {
+            void changeToPreset(index);
+        }
+        close();
+    }
+
     let showDiffModal = $state(false)
     let selectedDiffPreset = $state<number | null>(null)
     let firstPresetId = $state<number | null>(null);
     let secondPresetId = $state<number | null>(null);
+
+    const folders = $derived(settings.promptPresetFolders ?? []);
+    const assignments = $derived(settings.promptPresetFolderAssignments ?? {});
+    const groups = $derived(
+        groupByFolder(
+            presetMeta.summaries.map((preset) => assignments[preset.id]),
+            folders,
+        ),
+    );
+
+    let toggled = new SvelteSet<string>();
+
+    function isOpen(key: string) {
+        return key === "" ? !toggled.has(key) : toggled.has(key);
+    }
+
+    function toggleFolder(key: string) {
+        if (toggled.has(key)) toggled.delete(key);
+        else toggled.add(key);
+    }
+
+    async function setPresetFolder(presetId: string, folderId: string | undefined) {
+        const next = { ...assignments };
+        if (folderId) next[presetId] = folderId;
+        else delete next[presetId];
+        const sql = await getSqlStorage();
+        await sql.setting.set("promptPresetFolderAssignments", next);
+    }
+
+    async function createFolder() {
+        const name = (await alertInput(m.folderName())).trim();
+        if (!name) return;
+        const folder: PromptPresetFolder = { id: v4(), name };
+        const sql = await getSqlStorage();
+        await sql.setting.set("promptPresetFolders", [...folders, folder]);
+        toggled.add(folder.id);
+    }
+
+    async function renameFolder(folder: PromptPresetFolder) {
+        const name = (await alertInput(m.changeFolderName(), undefined, folder.name)).trim();
+        if (!name) return;
+        const sql = await getSqlStorage();
+        await sql.setting.set(
+            "promptPresetFolders",
+            folders.map((item) => (item.id === folder.id ? { ...item, name } : item)),
+        );
+    }
+
+    async function removeFolder(folder: PromptPresetFolder) {
+        if (!(await alertConfirm(m.presetFolderRemoveConfirm()))) return;
+        const sql = await getSqlStorage();
+        await sql.setting.set(
+            "promptPresetFolders",
+            folders.filter((item) => item.id !== folder.id),
+        );
+        await sql.setting.set(
+            "promptPresetFolderAssignments",
+            Object.fromEntries(
+                Object.entries(assignments).filter(([, folderId]) => folderId !== folder.id),
+            ),
+        );
+    }
+
+    async function moveFolder(index: number, delta: number) {
+        const target = index + delta;
+        if (target < 0 || target >= folders.length) return;
+        const next = [...folders];
+        const [moved] = next.splice(index, 1);
+        next.splice(target, 0, moved);
+        const sql = await getSqlStorage();
+        await sql.setting.set("promptPresetFolders", next);
+    }
+
+    async function chooseFolder(presetId: string) {
+        const sel = parseInt(
+            await alertSelect([
+                m.folderUncategorized(),
+                ...folders.map((folder) => folder.name),
+                m.cancel(),
+            ]),
+        );
+        if (Number.isNaN(sel) || sel > folders.length) return;
+        await setPresetFolder(presetId, sel === 0 ? undefined : folders[sel - 1].id);
+    }
 
     async function movePreset(fromIndex: number, toIndex: number) {
         if (fromIndex === toIndex) return;
@@ -157,14 +306,20 @@
         dataTransfer.setData(RISU_PRESET_DRAG_TYPE, index.toString());
     }
 
-    function handlePresetDrop(targetIndex: number, e: DragEvent) {
+    function handlePresetDrop(
+        targetIndex: number,
+        e: DragEvent,
+        folderId: string | undefined | false = false,
+    ) {
         if (!isPresetDrag(e)) {
             return;
         }
         e.preventDefault();
         e.stopPropagation();
         const sourceIndex = parseInt(e.dataTransfer?.getData(RISU_PRESET_DRAG_TYPE) || '0');
-        void movePreset(sourceIndex, targetIndex);
+        const source = presetMeta.summaries[sourceIndex];
+        if (source && folderId !== false) void setPresetFolder(source.id, folderId);
+        if (targetIndex >= 0) void movePreset(sourceIndex, targetIndex);
     }
 
 
@@ -210,7 +365,55 @@
                 </button>
             </div>
         </div>
-        {#each presetMeta.summaries as preset, i (preset.id)}
+        {#if bindingMode}
+            <button
+                onclick={() => select(-1)}
+                class="flex items-center text-textcolor border-t-1 border-solid border-0 border-darkborderc p-2 mb-1 cursor-pointer"
+                class:bg-selected={!highlightId}
+            >
+                <span class="font-medium">{m.bindingInherit()}</span>
+                <span class="opacity-75 ml-1">({activePresetName})</span>
+            </button>
+        {/if}
+        {#each groups as group, groupIndex (group.folder?.id ?? '')}
+        {@const folderKey = group.folder?.id ?? ''}
+        {#if folders.length > 0}
+            <div
+                class="flex items-center gap-2 w-full rounded-md px-2 py-2 mt-1 text-textcolor cursor-pointer hover:bg-selected/30 select-none"
+                role="button"
+                tabindex="0"
+                onclick={() => toggleFolder(folderKey)}
+                onkeydown={(e) => { if (e.key === 'Enter') toggleFolder(folderKey); }}
+                ondragover={(e) => {
+                    if (!isPresetDrag(e)) return;
+                    e.preventDefault();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                }}
+                ondrop={(e) => handlePresetDrop(-1, e, group.folder?.id)}
+            >
+                {#if isOpen(folderKey)}<ChevronDownIcon size={16} class="shrink-0 text-textcolor2"/>{:else}<ChevronRightIcon size={16} class="shrink-0 text-textcolor2"/>{/if}
+                <FolderIcon size={16} class="shrink-0 text-textcolor2"/>
+                <span class="grow min-w-0 text-left truncate" class:text-textcolor2={!group.folder}>{group.folder?.name ?? m.folderUncategorized()}</span>
+                <span class="text-xs text-textcolor2">{group.indexes.length}</span>
+                {#if group.folder}
+                    {@const folder = group.folder}
+                    <button class="text-textcolor2 hover:text-green-500 cursor-pointer" onclick={(e) => { e.stopPropagation(); void moveFolder(groupIndex - 1, -1); }}>
+                        <ChevronUpIcon size={18}/>
+                    </button>
+                    <button class="text-textcolor2 hover:text-green-500 cursor-pointer" onclick={(e) => { e.stopPropagation(); void moveFolder(groupIndex - 1, 1); }}>
+                        <ChevronDownIcon size={18}/>
+                    </button>
+                    <button class="text-textcolor2 hover:text-green-500 cursor-pointer" onclick={(e) => { e.stopPropagation(); void renameFolder(folder); }}>
+                        <PencilIcon size={16}/>
+                    </button>
+                    <button class="text-textcolor2 hover:text-green-500 cursor-pointer" onclick={(e) => { e.stopPropagation(); void removeFolder(folder); }}>
+                        <TrashIcon size={16}/>
+                    </button>
+                {/if}
+            </div>
+        {/if}
+        {#each isOpen(folderKey) ? group.indexes : [] as i (presetMeta.summaries[i].id)}
+            {@const preset = presetMeta.summaries[i]}
             <div class="w-full transition-all duration-200"
                 class:h-0.5={!isDragging || dragOverIndex !== i}
                 class:h-1={isDragging && dragOverIndex === i}
@@ -231,19 +434,19 @@
                     dragOverIndex = -1
                 }}
                 ondrop={(e) => {
-                    handlePresetDrop(i, e)
+                    handlePresetDrop(i, e, group.folder?.id)
                     dragOverIndex = -1
                 }}>
             </div>
             
             <button onclick={() => {
                 if(!editMode){
-                    void changeToPreset(i)
-                    close()
+                    select(i)
                 }
             }} 
             class="flex items-center text-textcolor border-t-1 border-solid border-0 border-darkborderc p-2 cursor-pointer" 
-            class:bg-selected={preset.id === presetMeta.activeId}
+            class:pl-7={folders.length > 0}
+            class:bg-selected={preset.id === highlightId}
             class:draggable-preset={!editMode}
             draggable={!editMode ? "true" : "false"}
             ondragstart={(e) => {
@@ -286,7 +489,7 @@
                 }
             }}
             ondrop={(e) => {
-                handlePresetDrop(dragOverIndex, e)
+                handlePresetDrop(dragOverIndex, e, group.folder?.id)
                 dragOverIndex = -1
             }}>
                 {#if editMode}
@@ -314,6 +517,25 @@
                             }
                         }}>
                             <GitCompare size={18}/>
+                        </div>
+                    {/if}
+                    {#if folders.length > 0}
+                        <div
+                            class="text-textcolor2 hover:text-green-500 cursor-pointer mr-2"
+                            title={m.moveToFolder()}
+                            role="button"
+                            tabindex="0"
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                void chooseFolder(preset.id);
+                            }}
+                            onkeydown={(e) => {
+                                if (e.key === 'Enter' && e.currentTarget instanceof HTMLElement) {
+                                    e.currentTarget.click();
+                                }
+                            }}
+                        >
+                            <FolderInputIcon size={18}/>
                         </div>
                     {/if}
                     <div class="text-textcolor2 hover:text-green-500 cursor-pointer mr-2" role="button" tabindex="0" onclick={(e) => {
@@ -365,6 +587,7 @@
                 </div>
             </button>
         {/each}
+        {/each}
 
         <div class="w-full transition-all duration-200"
             class:h-0.5={!isDragging || dragOverIndex !== presetMeta.summaries.length}
@@ -403,6 +626,11 @@
                 void importPreset()
             }}>
                 <HardDriveUploadIcon size={18}/>
+            </button>
+            <button class="text-textcolor2 hover:text-green-500 cursor-pointer mr-2" title={m.createFolder()} onclick={() => {
+                void createFolder()
+            }}>
+                <FolderPlusIcon size={18}/>
             </button>
             <button class="text-textcolor2 hover:text-green-500 cursor-pointer" onclick={() => {
                 editMode = !editMode
