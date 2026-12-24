@@ -52,6 +52,10 @@ export const DEFAULT_CHAT_SETTINGS_KEYS = [
   "sideMenuRerollButton",
   "chatLoadInitialPages",
   "chatLoadAdditionalPages",
+  "scrollNavButtonType",
+  "theme",
+  "chatLimitSize",
+  "swipe",
 ] as const;
 
 /** Default values for chat-screen settings. */
@@ -69,6 +73,10 @@ export const DEFAULT_CHAT_SETTINGS = {
   hypav2: false,
   hypaV3: false,
   translator: "",
+  scrollNavButtonType: "four" as "four" | "two" | "off",
+  theme: "default",
+  chatLimitSize: 1,
+  swipe: false,
 };
 
 /** Union of setting keys required by the default chat screen. */

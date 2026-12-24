@@ -181,7 +181,7 @@ interface CreateRerollBranchParams {
  */
 async function createRerollBranch(
   params: CreateRerollBranchParams,
-): Promise<void> {
+): Promise<SqlChatBranchSummary> {
   const {
     chatId,
     branchMessageIndex,
@@ -207,6 +207,42 @@ async function createRerollBranch(
   void updateActiveChat({ activeBranchId: branch.id });
   messages.splice(branchMessageIndex + 1);
   refreshMessages();
+  return branch;
+}
+
+/**
+ * Reverts a reroll that produced no text at all back to the previous branch
+ * and deletes only its own empty branch.
+ */
+async function revertBlankReroll(
+  chatId: string,
+  branchId: string,
+  previousBranchId: string,
+  forkMessageId: string,
+  refreshMessages: () => void,
+): Promise<void> {
+  const storage = await getSqlStorage();
+  const chat = await storage.chat.read(chatId, "activeBranchId");
+  if (chat.activeBranchId !== branchId) return;
+  const currentMessages = await storage.message.list(chatId, { mode: "full" });
+  const forkIndex = currentMessages.findIndex(
+    (message) => message.chatId === forkMessageId,
+  );
+  if (forkIndex < 0) return;
+  const produced = currentMessages.slice(forkIndex + 1);
+  if (produced.some((message) => message.data?.trim())) return;
+
+  try {
+    for (const blank of produced) {
+      if (blank.chatId) {
+        await storage.message.delete(chatId, blank.chatId);
+      }
+    }
+    await persistBranchSwitch(chatId, previousBranchId, refreshMessages);
+    await storage.branch.deleteEmpty(chatId, branchId);
+  } catch (error) {
+    console.warn("[Reroll] failed to revert empty reroll branch", error);
+  }
 }
 
 interface ApplyPrerollParams {
@@ -272,10 +308,9 @@ export interface RerollConversationOptions {
 }
 
 /**
- * Rerolls the conversation or moves to the next existing branch.
- * 대화를 리롤하거나 다음 기존 브랜치로 이동함.
- *
- * @param options - Reroll conversation options. 리롤 대화 옵션.
+ * Generates a brand-new reroll branch for the conversation (never navigates
+ * to an existing branch). Reverts to the previous reply when the reroll
+ * produces no text.
  */
 export async function rerollConversation(
   options: RerollConversationOptions,
@@ -291,18 +326,7 @@ export async function rerollConversation(
     options.activeBranchId,
   );
   if (!alternatives) return;
-
-  const nextBranchId = alternatives.branchIds.at(
-    alternatives.currentIndex + 1,
-  );
-  if (nextBranchId) {
-    await persistBranchSwitch(
-      options.activeChat.id,
-      nextBranchId,
-      options.refreshMessages,
-    );
-    return;
-  }
+  const previousBranchId = alternatives.branchIds[alternatives.currentIndex];
 
   const responseCandidate =
     target.responseMessageIndex === null
@@ -321,7 +345,8 @@ export async function rerollConversation(
   if (appliedPreroll) return;
 
   options.closeMenu();
-  await createRerollBranch({
+  const forkMessageId = messages.at(target.branchMessageIndex)?.chatId;
+  const branch = await createRerollBranch({
     chatId: options.activeChat.id,
     branchMessageIndex: target.branchMessageIndex,
     parentBranchId: alternatives.parentBranchId,
@@ -329,6 +354,42 @@ export async function rerollConversation(
     refreshMessages: options.refreshMessages,
   });
   await options.sendChatMain();
+  if (forkMessageId && previousBranchId) {
+    await revertBlankReroll(
+      options.activeChat.id,
+      branch.id,
+      previousBranchId,
+      forkMessageId,
+      options.refreshMessages,
+    );
+  }
+}
+
+/**
+ * Moves to the next existing reroll branch without generating a new reply.
+ */
+export async function nextRerollConversation(
+  options: RerollConversationOptions,
+): Promise<void> {
+  const messages = [...options.messages];
+  const target = resolveRerollTarget(messages, options.targetMessageIndex);
+  if (!target) return;
+  const alternatives = await resolveRerollAlternatives(
+    options.activeChat.id,
+    target.branchMessageIndex,
+    messages,
+    options.activeBranchId,
+  );
+  if (!alternatives || alternatives.currentIndex >= alternatives.branchIds.length - 1) {
+    return;
+  }
+  const nextBranchId = alternatives.branchIds.at(alternatives.currentIndex + 1);
+  if (!nextBranchId) return;
+  await persistBranchSwitch(
+    options.activeChat.id,
+    nextBranchId,
+    options.refreshMessages,
+  );
 }
 
 /**

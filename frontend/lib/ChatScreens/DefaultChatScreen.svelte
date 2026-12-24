@@ -1,8 +1,19 @@
 <script lang="ts">
   import {
+    ChevronDownIcon,
     ChevronRightIcon,
+    ChevronsDownIcon,
+    ChevronsUpIcon,
+    ChevronUpIcon,
     CompassIcon,
   } from "@lucide/svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { scrollWithinContainer } from "./scrollWithin";
+  import { chatMaxWidth } from "src/ts/gui/chatWidth";
+  import {
+    findRerollAlternatives,
+    resolveRerollTarget,
+  } from "src/ts/chat/chatReroll";
   import { tick, untrack } from "svelte";
   import { get } from "svelte/store";
   import {
@@ -90,7 +101,11 @@
     abortChatWithRegistry, createChatAbortRegistry, prepareSendPayload,
     sendChatMainWithRegistry, takeChatScreenshot,
   } from "./defaultChatScreenSendHelpers";
-  import { rerollConversation, unRerollConversation } from "./defaultChatScreenRerollHelpers";
+  import {
+    nextRerollConversation,
+    rerollConversation,
+    unRerollConversation,
+  } from "./defaultChatScreenRerollHelpers";
   import {
     handleChatScroll, scrollChatToBeginning, scrollChatToBottom, scrollChatToMessage,
   } from "./defaultChatScreenScrollHelpers";
@@ -386,6 +401,137 @@
     });
   }
 
+  let showScrollNav = $state(false);
+  let scrollNavTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function bumpScrollNav(): void {
+    showScrollNav = true;
+    if (scrollNavTimer) clearTimeout(scrollNavTimer);
+    scrollNavTimer = setTimeout(() => {
+      showScrollNav = false;
+    }, 1500);
+  }
+
+  function getLoadedMessages(container: HTMLElement) {
+    return Array.from(container.querySelectorAll("[data-chat-index]"))
+      .map((el) => ({
+        el: el as HTMLElement,
+        idx: parseInt(el.getAttribute("data-chat-index") ?? "-1", 10),
+      }))
+      .sort((a, b) => a.idx - b.idx);
+  }
+
+  function scrollToLoadedTop(): void {
+    const container = chatScrollContainer;
+    if (!container) return;
+    const messages = getLoadedMessages(container);
+    if (messages.length === 0) return;
+    scrollWithinContainer(messages[0].el, container, {
+      block: "start",
+      behavior: "smooth",
+    });
+  }
+
+  function scrollToLoadedBottom(): void {
+    const container = chatScrollContainer;
+    if (!container) return;
+    const messages = getLoadedMessages(container);
+    if (messages.length === 0) return;
+    scrollWithinContainer(messages[messages.length - 1].el, container, {
+      block: "end",
+      behavior: "smooth",
+    });
+  }
+
+  function navigateMessage(direction: "prev" | "next"): void {
+    const container = chatScrollContainer;
+    if (!container) return;
+    const messages = getLoadedMessages(container);
+    if (messages.length === 0) return;
+    const containerRect = container.getBoundingClientRect();
+    const threshold = 30;
+    let current = messages[0];
+    for (const msg of messages) {
+      const rect = msg.el.getBoundingClientRect();
+      if (rect.bottom > containerRect.top + threshold) {
+        current = msg;
+        break;
+      }
+    }
+    const currentRect = current.el.getBoundingClientRect();
+    if (direction === "prev") {
+      const topVisible = currentRect.top >= containerRect.top - threshold;
+      if (!topVisible) {
+        scrollWithinContainer(current.el, container, {
+          block: "start",
+          behavior: "smooth",
+        });
+      } else {
+        const prev = messages.find((m) => m.idx === current.idx - 1);
+        if (prev) {
+          scrollWithinContainer(prev.el, container, {
+            block: "start",
+            behavior: "smooth",
+          });
+        }
+      }
+    } else {
+      const bottomVisible =
+        currentRect.bottom <= containerRect.bottom + threshold;
+      if (!bottomVisible) {
+        scrollWithinContainer(current.el, container, {
+          block: "end",
+          behavior: "smooth",
+        });
+      } else {
+        const next = messages.find((m) => m.idx === current.idx + 1);
+        if (next) {
+          scrollWithinContainer(next.el, container, {
+            block: "start",
+            behavior: "smooth",
+          });
+        }
+      }
+    }
+  }
+
+  const branchesQuery = createSqlQuery({
+    domains: ["branch", "chat"],
+    query: async () => {
+      const chatId = activeSelection.chatId;
+      if (!chatId || !appSettings.swipe) return null;
+      const sql = await getSqlStorage();
+      const branches = await sql.branch.list(chatId);
+      return { chatId, branches };
+    },
+  });
+
+  function rerollPages(
+    messageIndex: number,
+  ): { current: number; total: number } | null {
+    const chat = currentChatSession;
+    const cache = branchesQuery.data;
+    if (!chat?.id || !cache || cache.chatId !== chat.id) return null;
+    const localIndex = messageIndex - messageOffset;
+    if (localIndex < 0 || localIndex >= currentChat.length) return null;
+    const target = resolveRerollTarget(currentChat, localIndex);
+    if (!target) return null;
+    const alternatives = findRerollAlternatives(
+      cache.branches,
+      chat.activeBranchId,
+      currentChat[target.branchMessageIndex]?.chatId,
+    );
+    if (!alternatives) return null;
+    return {
+      current: alternatives.currentIndex + 1,
+      total: alternatives.branchIds.length,
+    };
+  }
+
+  let standardTheme = $derived(
+    !["mobilechat", "cardboard", "customHTML"].includes(appSettings.theme),
+  );
+
   /**
    * Handles scroll events for chat pagination.
    * 채팅 페이지네이션용 스크롤 이벤트를 처리함.
@@ -395,6 +541,9 @@
   function handleScrollEvent(event: Event): void {
     const container = event.currentTarget;
     if (!(container instanceof HTMLElement)) return;
+    if (appSettings.scrollNavButtonType !== "off") {
+      bumpScrollNav();
+    }
     void handleChatScroll(container, {
       readingFromBeginning,
       currentChatLength: currentChat.length,
@@ -429,8 +578,21 @@
    *
    * @param continueResponse - Whether to request a continuation. 이어쓰기 요청 여부.
    */
+  const pendingSends = new SvelteSet<string>();
+
   async function sendMain(continueResponse: boolean): Promise<void> {
-    if (currentChatGenerating) return;
+    const chatKey =
+      currentChatSession?.id ?? `${selectedCharacterIndex}:${selectedChatIndex}`;
+    if (pendingSends.has(chatKey) || currentChatGenerating) return;
+    pendingSends.add(chatKey);
+    try {
+      await prepareAndSend(continueResponse);
+    } finally {
+      pendingSends.delete(chatKey);
+    }
+  }
+
+  async function prepareAndSend(continueResponse: boolean): Promise<void> {
     if (readingFromBeginning) {
       readingFromBeginning = false;
       await tick();
@@ -515,29 +677,51 @@
    * @param direction - Reroll direction. 리롤 방향.
    * @param targetMessageIndex - Optional target message index. 선택적 대상 메시지 인덱스.
    */
+  const pendingRerolls = new SvelteSet<string>();
+
   async function runRerollAction(
-    direction: "reroll" | "unReroll",
+    direction: "reroll" | "unReroll" | "nextReroll",
     targetMessageIndex?: number,
   ): Promise<void> {
     if (currentChatGenerating || !currentChatSession) return;
-    const fullMessages = await loadFullMessagesIfPaged(
-      currentChatSession.id, currentChat, hasOlderMessages,
-    );
-    const handler = direction === "reroll" ? rerollConversation : unRerollConversation;
-    await handler({
-      activeChat: currentChatSession,
-      messages: fullMessages,
-      targetMessageIndex,
-      activeBranchId: currentChatSession.activeBranchId,
-      refreshMessages: messagesQuery.refresh,
-      closeMenu: () => { openMenu = false; },
-      sendChatMain: () => sendChatMain(false),
-      snapshotMessage: (message) => $state.snapshot(message),
-    });
+    const chatId = currentChatSession.id;
+    if (pendingRerolls.has(chatId)) return;
+    pendingRerolls.add(chatId);
+    try {
+      const fullMessages = await loadFullMessagesIfPaged(
+        currentChatSession.id,
+        currentChat,
+        hasOlderMessages,
+      );
+      const handler =
+        direction === "reroll"
+          ? rerollConversation
+          : direction === "nextReroll"
+            ? nextRerollConversation
+            : unRerollConversation;
+      await handler({
+        activeChat: currentChatSession,
+        messages: fullMessages,
+        targetMessageIndex,
+        activeBranchId: currentChatSession.activeBranchId,
+        refreshMessages: messagesQuery.refresh,
+        closeMenu: () => {
+          openMenu = false;
+        },
+        sendChatMain: () => sendChatMain(false),
+        snapshotMessage: (message) => $state.snapshot(message),
+      });
+    } finally {
+      pendingRerolls.delete(chatId);
+    }
   }
 
-  const reroll = (targetMessageIndex?: number) => runRerollAction("reroll", targetMessageIndex);
-  const unReroll = (targetMessageIndex?: number) => runRerollAction("unReroll", targetMessageIndex);
+  const reroll = (targetMessageIndex?: number) =>
+    runRerollAction("reroll", targetMessageIndex);
+  const unReroll = (targetMessageIndex?: number) =>
+    runRerollAction("unReroll", targetMessageIndex);
+  const nextReroll = (targetMessageIndex?: number) =>
+    runRerollAction("nextReroll", targetMessageIndex);
 
   /**
    * Opens onboarding for the active chat.
@@ -661,6 +845,65 @@
     }
   }}
 >
+  {#if appSettings.scrollNavButtonType !== "off" && totalMessageCount > 0}
+    <div
+      class="absolute right-3 bottom-32 z-40 flex flex-col rounded-lg bg-bgcolor/70 backdrop-blur-sm border border-darkborderc/30 shadow-lg overflow-hidden transition-opacity duration-300"
+      class:opacity-0={!showScrollNav}
+      class:pointer-events-none={!showScrollNav}
+    >
+      {#if appSettings.scrollNavButtonType !== "two"}
+        <button
+          type="button"
+          class="w-9 h-9 text-textcolor2 hover:text-textcolor hover:bg-darkbg/50 flex items-center justify-center transition-colors"
+          onclick={(e) => {
+            e.stopPropagation();
+            bumpScrollNav();
+            scrollToLoadedTop();
+          }}
+        >
+          <ChevronsUpIcon size={18} />
+        </button>
+        <div class="border-t border-darkborderc/30"></div>
+      {/if}
+      <button
+        type="button"
+        class="w-9 h-9 text-textcolor2 hover:text-textcolor hover:bg-darkbg/50 flex items-center justify-center transition-colors"
+        onclick={(e) => {
+          e.stopPropagation();
+          bumpScrollNav();
+          navigateMessage("prev");
+        }}
+      >
+        <ChevronUpIcon size={18} />
+      </button>
+      <div class="border-t border-darkborderc/30"></div>
+      <button
+        type="button"
+        class="w-9 h-9 text-textcolor2 hover:text-textcolor hover:bg-darkbg/50 flex items-center justify-center transition-colors"
+        onclick={(e) => {
+          e.stopPropagation();
+          bumpScrollNav();
+          navigateMessage("next");
+        }}
+      >
+        <ChevronDownIcon size={18} />
+      </button>
+      {#if appSettings.scrollNavButtonType !== "two"}
+        <div class="border-t border-darkborderc/30"></div>
+        <button
+          type="button"
+          class="w-9 h-9 text-textcolor2 hover:text-textcolor hover:bg-darkbg/50 flex items-center justify-center transition-colors"
+          onclick={(e) => {
+            e.stopPropagation();
+            bumpScrollNav();
+            scrollToLoadedBottom();
+          }}
+        >
+          <ChevronsDownIcon size={18} />
+        </button>
+      {/if}
+    </div>
+  {/if}
   {#if showNewMessageButton}
     <DefaultChatNewMessageButton
       styleName={appSettings.newMessageButtonStyle}
@@ -717,6 +960,8 @@
       <div
         bind:this={chatScrollContainer}
         class="grow min-h-0 w-full flex flex-col-reverse overflow-y-auto relative default-chat-screen"
+        class:nodeonly-standard={standardTheme}
+        style:--no-chat-max-width={chatMaxWidth(appSettings.chatLimitSize)}
         onscroll={handleScrollEvent}
       >
         <DefaultChatComposer
@@ -803,6 +1048,8 @@
             renderFromBeginning={readingFromBeginning}
             onReroll={reroll}
             {unReroll}
+            onNextReroll={nextReroll}
+            {rerollPages}
             currentUsername={userPersonaQuery.data?.currentUsername ?? "User"}
             userIcon={userPersonaQuery.data?.userIcon ?? ""}
             userIconPortrait={userPersonaQuery.data?.userIconPortrait ?? false}
@@ -827,6 +1074,7 @@
                 largePortrait={currentCharacter.largePortrait}
                 firstMessage={true}
                 onReroll={() => { rerollFirstMessage("next"); }}
+                onNextReroll={() => { rerollFirstMessage("next"); }}
                 unReroll={() => { rerollFirstMessage("previous"); }}
                 isLastMemory={false}
                 currentPage={normalizeFirstMessageIndex(

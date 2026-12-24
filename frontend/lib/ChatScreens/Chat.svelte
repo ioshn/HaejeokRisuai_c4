@@ -84,6 +84,10 @@
     totalLength?: number;
     onReroll?: (messageIndex?: number) => void | Promise<void>;
     unReroll?: (messageIndex?: number) => void | Promise<void>;
+    onNextReroll?: (messageIndex?: number) => void | Promise<void>;
+    rerollPages?: (
+      messageIndex: number,
+    ) => { current: number; total: number } | null;
     character?: CharacterRuntimeFields | string | null;
     firstMessage?: boolean;
     altGreeting?: boolean;
@@ -113,6 +117,8 @@
     totalLength = 0,
     onReroll = () => {},
     unReroll = () => {},
+    onNextReroll = () => {},
+    rerollPages = () => null,
     character = null,
     firstMessage = false,
     altGreeting = false,
@@ -219,15 +225,24 @@
    * @param direction - Direction of the reroll action. 리롤 동작 방향.
    */
   async function rerollAtCurrentMessage(
-    direction: "previous" | "next",
+    action: "previous" | "next" | "reroll",
   ): Promise<void> {
     const targetIndex = idx;
-    if (direction === "previous") {
+    if (action === "previous") {
       await unReroll(targetIndex);
+    } else if (action === "next") {
+      await onNextReroll(targetIndex);
     } else {
       await onReroll(targetIndex);
     }
   }
+
+  let rerollPage = $derived(
+    appSettings.swipe && rerollIcon && idx >= 0 ? rerollPages(idx) : null,
+  );
+  let standardTheme = $derived(
+    !["mobilechat", "cardboard", "customHTML"].includes(appSettings.theme),
+  );
 
   /**
    * Removes the current message after optional confirmation.
@@ -695,6 +710,7 @@
     onToggleOriginalEdit={toggleOriginalEdit}
     onEditBranch={editAsBranch}
     onReroll={rerollAtCurrentMessage}
+    {rerollPage}
     onToggleBookmark={handleToggleBookmark}
     onBranch={handleBranch}
     onToggleDisabled={handleToggleDisabled}
@@ -729,7 +745,9 @@
   onsubmitcapture={handleFormTriggerWithin}
 >
   <div
-    class="text-textcolor mt-1 ml-4 mr-4 mb-1 p-2 bg-transparent grow border-t-gray-900 border-opacity/30 border-transparent flexium items-start"
+    class={standardTheme && !blankMessage
+      ? "text-textcolor my-1.5 mx-2 sm:mx-4 p-4 bg-bgcolor rounded-xl grow flexium items-start shadow-xs"
+      : "text-textcolor mt-1 ml-4 mr-4 mb-1 p-2 bg-transparent grow border-t-gray-900 border-opacity/30 border-transparent flexium items-start"}
     style:max-width={getMaxWidth(appSettings.chatLimitSize)}
   >
     {#if appSettings.theme === "mobilechat" && !blankMessage}
@@ -883,10 +901,14 @@
               <span>{name}</span>
             </div>
           {/if}
-          {@render iconButtons()}
         </div>
         {@render genInfo()}
         {@render textBox()}
+        {#if !hideButtons}
+          <div class="flex items-center justify-end mt-2 pt-1.5 border-t border-darkborderc/30">
+            {@render iconButtons()}
+          </div>
+        {/if}
       </span>
     {/if}
   </div>

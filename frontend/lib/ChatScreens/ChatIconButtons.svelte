@@ -61,7 +61,8 @@
     onToggleTranslation: () => void;
     onToggleOriginalEdit: () => void;
     onEditBranch: () => void;
-    onReroll: (direction: "previous" | "next") => void | Promise<void>;
+    onReroll: (action: "previous" | "next" | "reroll") => void | Promise<void>;
+    rerollPage?: { current: number; total: number } | null;
     onToggleBookmark: () => Promise<void>;
     onBranch: () => Promise<void>;
     onToggleDisabled: () => Promise<void>;
@@ -101,6 +102,7 @@
     onToggleOriginalEdit,
     onEditBranch,
     onReroll,
+    rerollPage = null,
     onToggleBookmark,
     onBranch,
     onToggleDisabled,
@@ -314,9 +316,13 @@
         <span class="flex items-center text-xs text-textcolor2">
           {currentPage}/{totalPages}
         </span>
+      {:else if !firstMessage && rerollPage}
+        <span class="flex items-center text-xs text-textcolor2">
+          {rerollPage.current}/{rerollPage.total}
+        </span>
       {/if}
       <button
-        class="flex items-center hover:text-blue-500 transition-colors button-icon-reroll"
+        class="flex items-center hover:text-blue-500 transition-colors button-icon-next-reroll"
         class:dyna-icon={rerollIcon === "dynamic"}
         onclick={() => {
           void onReroll("next");
@@ -324,12 +330,23 @@
       >
         <ArrowRight size={22} />
       </button>
+      {#if !firstMessage}
+        <button
+          class="flex items-center hover:text-blue-500 transition-colors button-icon-reroll"
+          class:dyna-icon={rerollIcon === "dynamic"}
+          onclick={() => {
+            void onReroll("reroll");
+          }}
+        >
+          <RefreshCcwIcon size={20} />
+        </button>
+      {/if}
     {:else}
       <button
         class="flex items-center hover:text-blue-500 transition-colors button-icon-reroll"
         class:dyna-icon={rerollIcon === "dynamic"}
         onclick={() => {
-          void onReroll("next");
+          void onReroll("reroll");
         }}
       >
         <RefreshCcwIcon size={20} />

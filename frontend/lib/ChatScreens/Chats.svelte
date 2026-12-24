@@ -40,6 +40,8 @@
     totalMessageCount,
     onReroll = () => {},
     unReroll = () => {},
+    onNextReroll = () => {},
+    rerollPages = () => null,
     currentUsername,
     userIcon,
     loadPages = messages.length,
@@ -56,6 +58,10 @@
     totalMessageCount?: number;
     onReroll?: (messageIndex?: number) => void | Promise<void>;
     unReroll?: (messageIndex?: number) => void | Promise<void>;
+    onNextReroll?: (messageIndex?: number) => void | Promise<void>;
+    rerollPages?: (
+      messageIndex: number,
+    ) => { current: number; total: number } | null;
     currentUsername: string;
     userIcon: string;
     loadPages?: number;
@@ -230,6 +236,8 @@
       renderFromBeginning,
       onReroll,
       unReroll,
+      onNextReroll,
+      rerollPages,
       character: sharedChatScreen?.character,
       chat: streamingChatFields,
       streamingDisplayOptimizationMode: sharedStreamingMode,

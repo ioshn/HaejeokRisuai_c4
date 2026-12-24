@@ -84,6 +84,10 @@ interface ChatRenderContext {
   loadEnd: number;
   onReroll: (messageIndex?: number) => void | Promise<void>;
   unReroll: (messageIndex?: number) => void | Promise<void>;
+  onNextReroll?: (messageIndex?: number) => void | Promise<void>;
+  rerollPages?: (
+    messageIndex: number,
+  ) => { current: number; total: number } | null;
 }
 
 /**
@@ -373,7 +377,7 @@ export class ChatListRenderer {
     const {
       messages, messageOffset = 0, totalMessageCount, currentUsername,
       userIcon, loadPages, userIconPortrait, hideButtons,
-      renderFromBeginning, onReroll, unReroll,
+      renderFromBeginning, onReroll, unReroll, onNextReroll, rerollPages,
     } = input;
 
     const { settings, characterFields, chatFields } =
@@ -417,6 +421,8 @@ export class ChatListRenderer {
       loadEnd,
       onReroll,
       unReroll,
+      onNextReroll,
+      rerollPages,
     };
   }
 
@@ -642,6 +648,8 @@ export class ChatListRenderer {
         img: message.role === "user" ? context.userImage : context.charImage,
         onReroll: context.onReroll,
         unReroll: context.unReroll,
+        onNextReroll: context.onNextReroll,
+        rerollPages: context.rerollPages,
         rerollIcon: signature.rerollIcon,
         character: context.parseCharacter,
         largePortrait: signature.largePortrait,

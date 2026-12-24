@@ -78,6 +78,10 @@ export interface ChatListSyncInput {
   renderFromBeginning: boolean;
   onReroll: (messageIndex?: number) => void | Promise<void>;
   unReroll: (messageIndex?: number) => void | Promise<void>;
+  onNextReroll?: (messageIndex?: number) => void | Promise<void>;
+  rerollPages?: (
+    messageIndex: number,
+  ) => { current: number; total: number } | null;
   character?: CharacterFields | null;
   chat?: Pick<
     ChatFields,

@@ -17,6 +17,7 @@ import { v4, v4 as uuidv4 } from "uuid";
 import * as m from "src/paraglide/messages";
 import { alertConfirm, alertInput } from "../../ts/gui/alert";
 import { getUserName } from "src/ts/util/util";
+import { chatMaxWidth } from "src/ts/gui/chatWidth";
 
 /** Settings keys read by the chat message component. */
 /** 채팅 메시지 컴포넌트가 읽는 설정 키. */
@@ -657,18 +658,7 @@ function displayControllerReload(): void {
  * @returns CSS max-width value. CSS max-width 값.
  */
 export function getMaxWidth(chatLimitSize: number | undefined): string {
-  switch (chatLimitSize) {
-    case -1:
-      return "100%";
-    case 0:
-      return "600px";
-    case 1:
-      return "800px";
-    case 2:
-      return "1200px";
-    default:
-      return "100%";
-  }
+  return chatMaxWidth(chatLimitSize);
 }
 
 const bookmarkIdSetCache = new WeakMap<

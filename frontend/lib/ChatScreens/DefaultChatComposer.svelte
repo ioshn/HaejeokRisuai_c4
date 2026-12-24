@@ -159,7 +159,7 @@
     if (key === "enter" && !event.isComposing) {
       const shouldSend = settings.sendWithEnter
         ? !event.shiftKey
-        : event.shiftKey;
+        : event.ctrlKey;
       if (shouldSend) {
         void onSend();
         event.preventDefault();
