@@ -16,6 +16,7 @@ import {
   type MutationRecordScope,
   type MutationScope,
 } from "./wireProtocol.ts";
+import { isSessionDeactivated } from "../../ts/network/sessionExclusivity.ts";
 
 /** Outcome of attempting a WebSocket call before falling back to HTTP. */
 type SocketCallOutcome =
@@ -117,6 +118,11 @@ export class RpcExecutor {
     method: string,
     args: StorageRpcWireArg[],
   ): Promise<unknown> {
+    if (isSessionDeactivated()) {
+      throw new Error(
+        "Session is deactivated because another window or device is active.",
+      );
+    }
     const scope = classifyMutation(domain, method, args);
     if (scope.kind === "record") {
       return this.mutateRecord(scope, domain, method, args);

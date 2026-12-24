@@ -9,6 +9,7 @@ import { registerModelDynamic } from "../model/modellist";
 import { isCapacitor, isNodeServer, isTauri, isTauriLinux } from "../core/platform";
 import { setLinuxWindowDecorationPreference } from "../desktop/linuxWindowIntegration";
 import { initNodeRealtimeSync } from "../process/realtime/nodeRealtimeSync";
+import { initLocalTabExclusivity } from "../network/sessionExclusivity";
 import { initDurableModelJobRecovery } from "../process/realtime/modelJobRecovery";
 import { syncChatResponsePush } from "../network/pushSubscriptions";
 import { checkRisuUpdate } from "../core/update";
@@ -626,6 +627,7 @@ export async function loadData() {
     void cleanChunks();
     initDurableModelJobRecovery();
     void syncChatResponsePush();
+    void initLocalTabExclusivity();
     void initNodeRealtimeSync();
     if (
       isTauri &&

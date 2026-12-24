@@ -338,6 +338,23 @@ function replayClient(
 
 /** Registers a client and sends its ready snapshot. 클라이언트를 등록하고 준비 스냅샷을 전송한다. */
 function readyClient(state: HubState, client: RealtimeClient): void {
+  if (client.clientId) {
+    const takeoverRecord: RealtimeEventRecord = {
+      event: "session-takeover",
+      data: { activeClientId: client.clientId },
+    };
+    for (const existing of state.clients) {
+      if (existing.clientId && existing.clientId !== client.clientId) {
+        try {
+          if (!sendToClient(existing, takeoverRecord)) {
+            state.clients.delete(existing);
+          }
+        } catch {
+          state.clients.delete(existing);
+        }
+      }
+    }
+  }
   state.clients.add(client);
   sendToClient(client, {
     event: "ready",

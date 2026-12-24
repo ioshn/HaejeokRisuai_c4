@@ -114,6 +114,10 @@ export type RealtimeDatabaseChangeEvent = Partial<SqlCommitImpact> & {
  * Canonical realtime event map shared by server producers and frontend consumers.
  * 서버 생산자와 프론트엔드 소비자가 공유하는 표준 실시간 이벤트 맵.
  */
+export interface RealtimeSessionTakeoverEvent {
+  readonly activeClientId: string;
+}
+
 export interface RealtimeEventMap {
   /** Compact notification emitted after an illustration image or terminal state is committed. */
   "illustration-progress": {
@@ -126,6 +130,7 @@ export interface RealtimeEventMap {
   "model-job": RealtimeModelJobEvent;
   "generation-state": RealtimeGenerationStateEvent;
   "local-backup-import-progress": RealtimeLocalBackupImportProgressEvent;
+  "session-takeover": RealtimeSessionTakeoverEvent;
   ready: RealtimeReadyEvent;
   "resync-required": RealtimeResyncRequiredEvent;
 }
@@ -139,10 +144,12 @@ export type RealtimeEventName = keyof RealtimeEventMap;
  */
 export type RealtimeBroadcastEventName = Exclude<
   RealtimeEventName,
-  "ready" | "resync-required" | "local-backup-import-progress"
+  "ready" | "resync-required" | "local-backup-import-progress" | "session-takeover"
 >;
 
-export type RealtimeTransientEventName = "local-backup-import-progress";
+export type RealtimeTransientEventName =
+  | "local-backup-import-progress"
+  | "session-takeover";
 
 /** Wire payload for a realtime event name. 실시간 이벤트 이름별 페이로드. */
 export type RealtimeEventPayload<
@@ -445,12 +452,17 @@ function parseIllustrationProgress(
   return parseFrame(illustrationProgressSchema, value);
 }
 
+const sessionTakeoverSchema = z.object({
+  activeClientId: wireId,
+});
+
 const REALTIME_EVENT_NAMES = [
   "illustration-progress",
   "database-change",
   "model-job",
   "generation-state",
   "local-backup-import-progress",
+  "session-takeover",
   "ready",
   "resync-required",
 ] as const;
@@ -480,6 +492,10 @@ const realtimeParsers: Record<
     return payload
       ? { event: "local-backup-import-progress", data: payload }
       : null;
+  },
+  "session-takeover": (data) => {
+    const payload = parseFrame(sessionTakeoverSchema, data);
+    return payload ? { event: "session-takeover", data: payload } : null;
   },
   ready: (data) => {
     const payload = parseReadyEvent(data);

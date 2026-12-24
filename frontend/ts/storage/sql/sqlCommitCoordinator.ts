@@ -5,6 +5,7 @@ import {
   type SqlCommitResult,
 } from "./sqlCommit";
 import { beginSave } from "./saveActivity.svelte";
+import { isSessionDeactivated } from "../../network/sessionExclusivity";
 import { z } from "zod";
 
 type SqlCommitStorage = Pick<ISqlStorage, "commit" | "getRevision">;
@@ -33,6 +34,11 @@ export function commitSqlChanges(
   const operation = previous
     .catch(() => undefined)
     .then(async () => {
+      if (isSessionDeactivated()) {
+        throw new Error(
+          "Session is deactivated because another window or device is active.",
+        );
+      }
       const rebased = { ...commit, baseRevision: storage.getRevision() };
       try {
         return await storage.commit(rebased);

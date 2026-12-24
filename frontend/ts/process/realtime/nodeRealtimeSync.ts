@@ -34,6 +34,10 @@ import {
 import { recoverDurableModelJobs } from "./modelJobRecovery";
 import { localGenerationController } from "../chat/generationCancellation";
 import { getNodeClientSessionId } from "../../network/nodeClientSession";
+import {
+  deactivateCurrentSession,
+  isSessionDeactivated,
+} from "../../network/sessionExclusivity";
 import type { NodeApiClient } from "@risuai/storage-remote/nodeApiClient";
 import { getActiveStorageRuntime } from "../../storage/runtime/activeStorageRuntime";
 import {
@@ -631,6 +635,20 @@ async function dispatchParsedFrame(
     case "local-backup-import-progress":
       publishNodeBackupProgress(frame.data);
       return;
+    case "session-takeover":
+      if (frame.data.activeClientId !== getNodeClientSessionId()) {
+        started = false;
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        setNodeRealtimeConnected(false);
+        deactivateCurrentSession(() => {
+          streamController?.abort();
+          streamController = null;
+        });
+      }
+      return;
     case "model-job":
       if (allowNodeFeatures) applyModelJob(frame.data);
       return;
@@ -762,7 +780,7 @@ function scheduleReconnect(
   apiClient: NodeApiClient,
   allowNodeFeatures: boolean,
 ): void {
-  if (!started || reconnectTimer) return;
+  if (!started || isSessionDeactivated() || reconnectTimer) return;
   const delay = healthMonitor?.getReconnectDelayMs() ?? 1000;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
