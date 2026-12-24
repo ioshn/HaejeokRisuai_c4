@@ -130,7 +130,10 @@ const featureScalarDefaults = {
     llmFormatOptions,
     LLMFormat.OpenAICompatible,
   ),
-  doNotChangeSeperateModels: defaultBoolean(false),
+  doNotChangeMainAndSubModels: defaultBoolean(true),
+  doNotChangeSeperateModels: defaultBoolean(true),
+  doNotChangeFallbackModels: defaultBoolean(true),
+  disableSeperateParameterChangeOnPresetChange: defaultBoolean(true),
   seperateModelsForAxModels: defaultBoolean(false),
   enableScrollToActiveChar: defaultBoolean(true),
 };
@@ -202,7 +205,10 @@ const featureScalarKeys = [
   "adaptiveThinkingEffort",
   "deepseekReasoningEffort",
   "customAPIFormat",
+  "doNotChangeMainAndSubModels",
   "doNotChangeSeperateModels",
+  "doNotChangeFallbackModels",
+  "disableSeperateParameterChangeOnPresetChange",
   "seperateModelsForAxModels",
   "enableScrollToActiveChar",
 ] as const;
@@ -317,6 +323,9 @@ type FeatureDatabaseTarget = {
   customFlags?: unknown;
   banCharacterset?: unknown;
   OaiCompAPIKeys?: unknown;
+  modelAdditionalParams?: unknown;
+  modelReasoningEffort?: unknown;
+  roleCustomFlagOverrides?: unknown;
   modelTools?: unknown;
   hotkeys?: unknown;
   translatorPrompt?: unknown;
@@ -518,6 +527,25 @@ function ensureFeatureCollections(data: FeatureDatabaseTarget): void {
   }
   if (data.OaiCompAPIKeys == null) {
     data.OaiCompAPIKeys = {};
+  }
+  if (data.modelAdditionalParams == null) {
+    data.modelAdditionalParams = {};
+  }
+  if (data.modelReasoningEffort == null) {
+    data.modelReasoningEffort = {};
+  }
+  if (
+    data.roleCustomFlagOverrides == null ||
+    typeof data.roleCustomFlagOverrides !== "object"
+  ) {
+    data.roleCustomFlagOverrides = { main: {}, sub: {} };
+  } else {
+    const overrides = data.roleCustomFlagOverrides as {
+      main?: Record<string, unknown>;
+      sub?: Record<string, unknown>;
+    };
+    overrides.main ??= {};
+    overrides.sub ??= {};
   }
   if (data.modelTools == null) data.modelTools = [];
 }

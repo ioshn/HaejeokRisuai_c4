@@ -929,3 +929,47 @@ export async function activateChatBranch(
       .execute();
   });
 }
+
+/**
+ * Deletes a branch only when it is blank: non-root, inactive, owning no
+ * messages and having no child branches.
+ */
+export async function deleteEmptyChatBranch(
+  db: Kysely<PostgresDatabase>,
+  chatId: string,
+  branchId: string,
+  onRevision?: (rev: number) => void,
+): Promise<boolean> {
+  assertNonEmptyId(chatId, "chatId");
+  assertNonEmptyId(branchId, "branchId");
+
+  return db.transaction().execute(async (trx) => {
+    await lockStorageRevision(trx);
+
+    const result = await sql`
+      DELETE FROM chat.branches
+      WHERE chat_id = ${chatId}
+        AND id = ${branchId}
+        AND reason <> 'root'
+        AND NOT EXISTS (
+          SELECT 1 FROM chat.active_branches active
+          WHERE active.chat_id = ${chatId} AND active.branch_id = ${branchId}
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM chat.message_branch_links links
+          WHERE links.chat_id = ${chatId} AND links.origin_branch_id = ${branchId}
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM chat.branches child
+          WHERE child.chat_id = ${chatId} AND child.parent_branch_id = ${branchId}
+        )
+    `.execute(trx);
+
+    const deleted = Number(result.numAffectedRows ?? 0) > 0;
+    if (deleted) {
+      const rev = await beginRevision(trx, "branch:deleteEmpty");
+      onRevision?.(rev);
+    }
+    return deleted;
+  });
+}

@@ -523,6 +523,10 @@ function wrapRecordDomains(
         runTrackedMutation(["branch", "chat"], "activate", () =>
           branch.activate(chatId, branchId),
         ),
+      deleteEmpty: (chatId, branchId) =>
+        runTrackedMutation(["branch", "chat"], "deleteEmpty", () =>
+          branch.deleteEmpty(chatId, branchId),
+        ),
     },
     character: {
       ...character,

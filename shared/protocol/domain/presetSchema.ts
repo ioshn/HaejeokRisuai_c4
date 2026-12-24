@@ -479,6 +479,7 @@ export const presetSchema = z.object({
   ),
   modelTools: defaultStringArray(),
   verbosity: defaultNumber(1),
+  presetAdditionalParams: defaultString(),
   dynamicOutput: dynamicOutputSchema.optional().catch(undefined),
 });
 

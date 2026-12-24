@@ -174,6 +174,7 @@ export interface ISqlStorage {
     ): Promise<Message[]>;
     create(input: SqlCreateChatBranchInput): Promise<SqlChatBranchSummary>;
     activate(chatId: string, branchId: string): Promise<void>;
+    deleteEmpty(chatId: string, branchId: string): Promise<boolean>;
   };
 
   readonly backendKind: SqlBackendKind;

@@ -56,6 +56,7 @@ const runtimeScalarDefaults = {
   alwaysScrollToNewMessage: defaultBoolean(false),
   androidWidgetBotCount: defaultNumber(12),
   newMessageButtonStyle: defaultString("bottom-center"),
+  scrollNavButtonType: defaultPicklist(["four", "two", "off"], "four"),
   generationStatsPosition: defaultPicklist(
     ["bottom-right", "bottom-left", "top-right", "top-left", "off"],
     "bottom-right",
@@ -130,6 +131,8 @@ type RuntimeDatabaseTarget = {
   authRefreshes?: unknown;
   loadouts?: unknown;
   customSidebarItems?: unknown;
+  promptPresetFolders?: unknown;
+  promptPresetFolderAssignments?: unknown;
   coldstorage?: unknown;
   promptInfoInsideChat?: unknown;
   streamingDisplayOptimizationMode?: unknown;
@@ -159,6 +162,7 @@ const runtimeScalarKeys = [
   "alwaysScrollToNewMessage",
   "androidWidgetBotCount",
   "newMessageButtonStyle",
+  "scrollNavButtonType",
   "generationStatsPosition",
   "echoMessage",
   "echoDelay",
@@ -302,5 +306,7 @@ export function normalizeRuntimeDatabaseSettings(
   assignDefaultIfMissing(data, "enableRisuaiProTools", hasPlugins);
   assignDefaultIfMissing(data, "loadouts", []);
   assignDefaultIfMissing(data, "customSidebarItems", []);
+  assignDefaultIfMissing(data, "promptPresetFolders", []);
+  assignDefaultIfMissing(data, "promptPresetFolderAssignments", {});
   assignDefaultIfMissing(data, "coldstorage", !hasPlugins);
 }

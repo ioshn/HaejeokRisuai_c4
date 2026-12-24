@@ -52,6 +52,7 @@ import {
   assetCatalogPageSchema,
   assetCatalogStateSchema,
   assetCatalogStatsSchema,
+  booleanSchema,
   botChatStatsListSchema,
   branchGraphPageSchema,
   branchGraphSchema,
@@ -231,6 +232,8 @@ export function createBranchDomain(
       ctx.rpc("branch", "create", branchSummarySchema, [input]),
     activate: (chatId: string, branchId: string): Promise<void> =>
       ctx.rpcVoid("branch", "activate", [chatId, branchId]),
+    deleteEmpty: (chatId: string, branchId: string): Promise<boolean> =>
+      ctx.rpc("branch", "deleteEmpty", booleanSchema, [chatId, branchId]),
   };
 }
 

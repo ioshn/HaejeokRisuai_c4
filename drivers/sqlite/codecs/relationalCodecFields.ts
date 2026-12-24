@@ -172,6 +172,8 @@ export const CHAT_FIELD_STORAGE = {
   onboardingDone: { kind: "attribute" },
   btwSessions: { kind: "attribute" },
   activeBtwSessionId: { kind: "attribute" },
+  bindedBotPreset: { kind: "attribute" },
+  modelBinding: { kind: "attribute" },
 } as const satisfies Record<keyof ChatFields, ChatFieldStorage>;
 
 export interface CharacterRelation {

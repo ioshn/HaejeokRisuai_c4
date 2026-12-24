@@ -402,6 +402,7 @@ export interface DatabaseSettings extends PresetSettings {
   coldstorage: boolean;
   claudeRetrivalCaching: boolean;
   playMessageOnTranslateEnd: boolean;
+  doNotChangeMainAndSubModels?: boolean;
   doNotChangeSeperateModels: boolean;
   hotkeys: Hotkey[];
   doNotChangeFallbackModels: boolean;
@@ -415,6 +416,8 @@ export interface DatabaseSettings extends PresetSettings {
     name: string;
     params: string;
     flags: LLMFlags[];
+    providerGroup?: string;
+    keyIdentifier?: string;
   }[];
   igpPrompt: string;
   useTokenizerCaching: boolean;
@@ -481,6 +484,22 @@ export interface DatabaseSettings extends PresetSettings {
   autoScrollToNewMessage?: boolean;
   alwaysScrollToNewMessage?: boolean;
   newMessageButtonStyle?: string;
+  scrollNavButtonType?: "four" | "two" | "off";
+  /** User-defined groups for prompt presets, in display order. */
+  promptPresetFolders?: PromptPresetFolder[];
+  /** Folder id keyed by preset id. */
+  promptPresetFolderAssignments?: Record<string, string>;
+  /** Copied into new chats as their model binding. */
+  defaultModelBinding?: ChatModelBinding;
+  /** Copied into new chats as their pinned toggle values. */
+  defaultToggleValues?: Record<string, string>;
+  togglePresets?: TogglePreset[];
+  /** `key=value` lines keyed by model id, added to that model's requests. */
+  modelAdditionalParams?: Record<string, string>;
+  /** Reasoning effort value keyed by role + model+provider key (e.g. "main::id" / "sub::id"). */
+  modelReasoningEffort?: Record<string, string>;
+  /** Per-role custom flag overrides ignoring prompt preset customFlags ("default" | "on" | "off"). */
+  roleCustomFlagOverrides?: RoleCustomFlagOverrides;
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;
@@ -562,6 +581,42 @@ export type DomainStoreSettingKey =
   | keyof ModuleStoreData
   | keyof PresetStoreData
   | LegacyPersonaMirrorKey;
+
+export type ChatAuxModelTask = "memory" | "translate" | "emotion" | "otherAx";
+
+export interface ChatModelBinding {
+  main: string;
+  sub: string;
+  /** When false every auxiliary task uses `sub`. */
+  separateAux: boolean;
+  aux: Record<ChatAuxModelTask, string>;
+}
+
+export interface TogglePreset {
+  name: string;
+  /** `toggle_<key>` to value. */
+  values: Record<string, string>;
+  /** Name of the prompt preset that was active when this was saved. */
+  promptPresetName?: string;
+}
+
+export interface PromptPresetFolder {
+  id: string;
+  name: string;
+}
+
+export interface RoleCustomFlagOverrides {
+  main?: {
+    geminiThinking?: "default" | "on" | "off";
+    geminiBlockOff?: "default" | "on" | "off";
+    hasStreaming?: "default" | "on" | "off";
+  };
+  sub?: {
+    geminiThinking?: "default" | "on" | "off";
+    geminiBlockOff?: "default" | "on" | "off";
+    hasStreaming?: "default" | "on" | "off";
+  };
+}
 
 export interface CustomSideBarItem {
   id: string;

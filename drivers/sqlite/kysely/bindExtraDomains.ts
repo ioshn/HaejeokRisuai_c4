@@ -51,6 +51,7 @@ export function bindBranchDomain(
       domain.messages(chatId, branchId, options),
     create: (input) => domain.create(input),
     activate: (chatId, branchId) => domain.activate(chatId, branchId),
+    deleteEmpty: (chatId, branchId) => domain.deleteEmpty(chatId, branchId),
   };
 }
 

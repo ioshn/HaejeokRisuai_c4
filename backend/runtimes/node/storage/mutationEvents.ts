@@ -148,6 +148,7 @@ const DESCRIBERS: Readonly<Record<string, MutationDescriber | undefined>> = {
 
   "branch.create": (call) => chat(chatIdAt(call, 0), "chat-branch-create"),
   "branch.activate": (call) => chat(idAt(call, 0), "chat-branch-activate"),
+  "branch.deleteEmpty": (call) => chat(idAt(call, 0), "chat-branch-delete-empty"),
 
   "setting.set": (call) => {
     const key = idAt(call, 0);

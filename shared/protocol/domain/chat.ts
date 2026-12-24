@@ -1,6 +1,7 @@
 import type {
   BtwSession,
   ChatFolder,
+  ChatModelBinding,
   loreBook,
   StreamingDisplayOptimizationMode,
 } from "./database.ts";
@@ -38,6 +39,10 @@ export interface ChatFields {
   scriptstate?: { [key: string]: string | number | boolean | null };
   modules?: string[];
   bindedPersona?: string;
+  /** Prompt preset id bound to this chat; empty means the global preset. */
+  bindedBotPreset?: string;
+  /** Per-chat model choice; an empty slot inherits the active preset's model. */
+  modelBinding?: ChatModelBinding;
   fmIndex?: number;
   hypaV3Data?: SerializableHypaV3Data;
   folderId?: string;
