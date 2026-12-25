@@ -270,13 +270,26 @@
     newData: string,
     createBranch = false,
   ): Promise<void> {
-    await persistEditedMessage(
-      idx,
-      newData,
-      createBranch,
-      (snapshotSource) => $state.snapshot(snapshotSource),
-      sourceMessage?.chatId,
-    );
+    if (!createBranch) {
+      optimisticForChatId = sourceMessage?.chatId;
+      optimisticBaseData = message;
+      optimisticMessageText = newData;
+    }
+    try {
+      await persistEditedMessage(
+        idx,
+        newData,
+        createBranch,
+        (snapshotSource) => $state.snapshot(snapshotSource),
+        sourceMessage?.chatId,
+      );
+      if (newData === message) {
+        optimisticMessageText = null;
+      }
+    } catch (error) {
+      optimisticMessageText = null;
+      console.error("[Chat] Failed to save edited message:", error);
+    }
   }
 
   /**
@@ -295,7 +308,7 @@
    */
   function startOriginalEdit(): void {
     if (originalEditControlDisabled) return;
-    editMessageText = sourceMessage?.data ?? message;
+    editMessageText = effectiveMessage;
     editMode = true;
   }
 
@@ -482,16 +495,34 @@
     }, timeout);
   }
 
+  // Preserve optimistic edited text until SQL refresh arrives; cleared when a
+  // new message body arrives from storage or a different message mounts.
+  let optimisticMessageText = $state<string | null>(null);
+  let optimisticForChatId = $state<string | undefined>(undefined);
+  let optimisticBaseData = $state<string | undefined>(undefined);
+
+  let effectiveMessage = $derived(
+    optimisticMessageText !== null &&
+      optimisticForChatId === sourceMessage?.chatId &&
+      optimisticBaseData === message
+      ? optimisticMessageText
+      : message,
+  );
+
   let blankMessage = $derived(
-    ((message === "{{none}}" || message === "{{blank}}" || message === "") &&
+    ((effectiveMessage === "{{none}}" ||
+      effectiveMessage === "{{blank}}" ||
+      effectiveMessage === "") &&
       idx === -1) ||
       isComment,
   );
   let displayMessage = $derived(
     isOptimizedStreamingMessage
       ? rawStreamingText
-      : illustrationDisplayLayoutEntries(message, sourceMessage?.illustrations)
-          .display,
+      : illustrationDisplayLayoutEntries(
+          effectiveMessage,
+          sourceMessage?.illustrations,
+        ).display,
   );
   let renderRawStreaming = $derived(
     isOptimizedStreamingMessage && streamingOptimizationMode === "strong",
@@ -628,7 +659,7 @@
 
 {#snippet textBox()}
   <ChatMessageBody
-    {message}
+    message={effectiveMessage}
     bind:editMessageText
     bind:editMode
     bind:editTranslationText
@@ -705,7 +736,7 @@
     {currentPage}
     {totalPages}
     {idx}
-    ttsText={isOptimizedStreamingMessage ? rawStreamingText : message}
+    ttsText={isOptimizedStreamingMessage ? rawStreamingText : effectiveMessage}
     applyTextColors={options.applyTextColors ?? true}
     onRemove={removeMessage}
     onCopy={handleCopy}

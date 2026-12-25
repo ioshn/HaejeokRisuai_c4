@@ -67,8 +67,8 @@ export async function saveChatMessage(
   message.chatId ||= uuidv4();
   let position: number;
 
+  const storage = await getSqlStorage();
   try {
-    const storage = await getSqlStorage();
     const existing = await storage.message.list(chatId, { mode: "full" });
     const idx = existing.findIndex((m) => m.chatId === message.chatId);
     position = idx >= 0 ? idx : existing.length;
@@ -77,10 +77,10 @@ export async function saveChatMessage(
   }
 
   try {
-    const storage = await getSqlStorage();
     await storage.message.save(chatId, { ...message, position });
   } catch (error) {
     console.error("[messagePersistence] Failed to save message:", error);
+    throw error;
   }
 }
 

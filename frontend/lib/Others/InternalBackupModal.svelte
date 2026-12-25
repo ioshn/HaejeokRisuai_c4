@@ -45,15 +45,17 @@
                 hasMore = false;
                 return;
             }
-            const rows = await storage.revision.list(
-                PAGE_SIZE + 1,
-                targetPage * PAGE_SIZE,
-                !allActions,
-            );
-            if (seq !== loadSeq) return;
-            hasMore = rows.length > PAGE_SIZE;
-            revisions = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-            page = targetPage;
+        const rows = await storage.revision.list(
+            PAGE_SIZE + 1,
+            targetPage * PAGE_SIZE,
+            !allActions,
+        );
+        if (seq !== loadSeq) return;
+        const hasMoreRows = rows.length > PAGE_SIZE;
+        const pageRows = hasMoreRows ? rows.slice(0, PAGE_SIZE) : rows;
+        hasMore = hasMoreRows;
+        revisions = pageRows;
+        page = targetPage;
         } catch (err) {
             if (seq !== loadSeq) return;
             error = err instanceof Error ? err.message : String(err);
