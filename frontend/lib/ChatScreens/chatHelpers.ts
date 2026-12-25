@@ -409,20 +409,28 @@ async function saveEditedMessageAsBranch(
  * @param newData - New message text. 새 메시지 본문.
  * @param createBranch - Whether to create a branch for the edit. 편집을 위한 브랜치 생성 여부.
  * @param snapshotMessage - Snapshot helper for message proxies. 메시지 프록시용 스냅샷 도우미.
+ * @param messageId - Optional persistent message ID used to resolve the live index. 실시간 인덱스 확인용 선택적 영속 메시지 ID.
  */
 export async function saveEditedMessage(
   targetIndex: number,
   newData: string,
   createBranch: boolean,
   snapshotMessage: SnapshotMessage,
+  messageId?: string,
 ): Promise<void> {
   if (targetIndex < 0) return;
   const [currentChat, messages] = await Promise.all([
     loadFullChat(),
     loadFullMessages(),
   ]);
-  const currentMessage = messages.at(targetIndex);
-  if (!currentChat || !currentMessage || currentMessage.data === newData) {
+  if (!currentChat) return;
+  let resolvedIndex = targetIndex;
+  if (messageId) {
+    const byId = messages.findIndex((item) => item.chatId === messageId);
+    if (byId >= 0) resolvedIndex = byId;
+  }
+  const currentMessage = messages.at(resolvedIndex);
+  if (!currentMessage || currentMessage.data === newData) {
     return;
   }
 
@@ -430,15 +438,18 @@ export async function saveEditedMessage(
     await saveEditedMessageAsBranch({
       currentChat,
       messages,
-      targetIndex,
+      targetIndex: resolvedIndex,
       newData,
       snapshotMessage,
     });
     return;
   }
 
-  currentMessage.data = newData;
-  await saveChatMessage(currentChat.id, currentMessage);
+  const updatedMessage = {
+    ...snapshotMessage(currentMessage),
+    data: newData,
+  };
+  await saveChatMessage(currentChat.id, updatedMessage);
 }
 
 /** Characters excluded from generated bookmark labels. */

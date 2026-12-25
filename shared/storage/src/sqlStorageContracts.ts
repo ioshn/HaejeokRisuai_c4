@@ -38,7 +38,11 @@ export interface ISqlStorage {
   };
 
   revision: {
-    list(limit?: number, offset?: number): Promise<NodePostgresRevision[]>;
+    list(
+      limit?: number,
+      offset?: number,
+      meaningfulOnly?: boolean,
+    ): Promise<NodePostgresRevision[]>;
     details(revisionId: number): Promise<NodePostgresRevisionDetails | null>;
     diff(
       baseId: number,

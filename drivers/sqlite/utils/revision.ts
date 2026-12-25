@@ -225,6 +225,7 @@ export async function listRevisions(
   db: Kysely<PostgresDatabase>,
   limit?: number,
   offset?: number,
+  meaningfulOnly?: boolean,
 ): Promise<NodePostgresRevision[]> {
   let parsedLimit = 200;
   if (limit !== undefined) {
@@ -242,6 +243,10 @@ export async function listRevisions(
     }
     parsedOffset = off;
   }
+
+  const filterClause = meaningfulOnly
+    ? sql`WHERE action NOT IN ('setting:set', 'setting:delete') AND EXISTS (SELECT 1 FROM system__audit_log AS audit WHERE audit.revision_id = system__revisions.id)`
+    : sql``;
 
   const rows = await sql<{
     id: string | number;
@@ -276,6 +281,7 @@ export async function listRevisions(
         restored_from_revision,
         created_at
       FROM system__revisions
+      ${filterClause}
       ORDER BY id DESC
       LIMIT ${parsedLimit}
       OFFSET ${parsedOffset}

@@ -188,12 +188,14 @@ export async function beginAuditRevision(
  * @param db - Kysely database instance. / Kysely 데이터베이스 인스턴스.
  * @param limit - Maximum number of revisions to return (default 200, max 500). / 반환할 최대 리비전 수 (기본 200, 최대 500).
  * @param offset - Zero-based offset for pagination (default 0). / 페이지네이션용 0-기반 오프셋 (기본 0).
+ * @param meaningfulOnly - When true, filters out empty/auto-setting noise and keeps meaningful user/chat checkpoints. / true이면 빈 리비전과 자동 설정 노이즈를 제외하고 의미 있는 체크포인트만 조회한다.
  * @returns Ordered list of revision summaries. / 정렬된 리비전 요약 목록.
  */
 export async function listRevisions(
   db: Kysely<PostgresDatabase>,
   limit?: number,
   offset?: number,
+  meaningfulOnly?: boolean,
 ): Promise<NodePostgresRevision[]> {
   let parsedLimit = 200;
   if (limit !== undefined) {
@@ -211,6 +213,10 @@ export async function listRevisions(
     }
     parsedOffset = off;
   }
+
+  const filterClause = meaningfulOnly
+    ? sql`WHERE action NOT IN ('setting:set', 'setting:delete') AND EXISTS (SELECT 1 FROM system.audit_log AS audit WHERE audit.revision_id = system.revisions.id)`
+    : sql``;
 
   const rows = await sql<{
     id: string | number;
@@ -245,6 +251,7 @@ export async function listRevisions(
         restored_from_revision,
         created_at
       FROM system.revisions
+      ${filterClause}
       ORDER BY id DESC
       LIMIT ${parsedLimit}
       OFFSET ${parsedOffset}

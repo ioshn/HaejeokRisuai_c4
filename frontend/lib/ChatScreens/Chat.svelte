@@ -62,6 +62,7 @@
 
   let translating = $state(false);
   let editMode = $state(false);
+  let editMessageText = $state("");
   let statusMessage: string = $state("");
   let retranslate = $state(false);
   let editTranslationMode = $state(false);
@@ -274,17 +275,18 @@
       newData,
       createBranch,
       (snapshotSource) => $state.snapshot(snapshotSource),
+      sourceMessage?.chatId,
     );
   }
 
   /**
-   * Saves edits using the current message text.
-   * 현재 메시지 본문을 사용해 편집을 저장함.
+   * Saves edits using the current draft text.
+   * 현재 편집 초안 본문을 사용해 편집을 저장함.
    *
    * @param createBranch - Whether to fork a branch before saving. 저장 전 브랜치 분기 여부.
    */
   async function edit(createBranch = false): Promise<void> {
-    await saveEditedMessage(message, createBranch);
+    await saveEditedMessage(editMessageText, createBranch);
   }
 
   /**
@@ -293,6 +295,7 @@
    */
   function startOriginalEdit(): void {
     if (originalEditControlDisabled) return;
+    editMessageText = sourceMessage?.data ?? message;
     editMode = true;
   }
 
@@ -359,7 +362,6 @@
       );
       return;
     }
-    message = event.detail.newData;
     await saveEditedMessage(event.detail.newData, false);
   }
 
@@ -626,7 +628,8 @@
 
 {#snippet textBox()}
   <ChatMessageBody
-    bind:message
+    {message}
+    bind:editMessageText
     bind:editMode
     bind:editTranslationText
     bind:translated
@@ -831,7 +834,7 @@
               <div class="grow flex flex-col">
                 <textarea
                   class="grow h-138 sm:h-96 overflow-y-auto bg-darkbg/50 text-textcolor border border-darkborderc rounded-lg p-3 mb-2 resize-none message-edit-area focus:outline-hidden focus:border-borderc"
-                  bind:value={message}
+                  bind:value={editMessageText}
                 ></textarea>
                 <div class="flex justify-end gap-2">
                   <button

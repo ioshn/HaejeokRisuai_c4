@@ -24,6 +24,7 @@
 
   interface Props {
     message: string;
+    editMessageText: string;
     name: string;
     character: CharacterRuntimeFields | string | null;
     firstMessage: boolean;
@@ -57,7 +58,8 @@
   }
 
   let {
-    message = $bindable(""),
+    message,
+    editMessageText = $bindable(""),
     name,
     character,
     firstMessage,
@@ -151,7 +153,7 @@
 {/if}
 {#if editMode}
   <AutoresizeArea
-    bind:value={message}
+    bind:value={editMessageText}
     handleLongPress={handleEditLongPress}
   />
 {:else if isComment}

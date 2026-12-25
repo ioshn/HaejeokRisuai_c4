@@ -163,8 +163,16 @@ export function createRevisionDomain(
   ctx: RpcDomainContext,
 ): ISqlStorage["revision"] {
   return {
-    list: (limit?: number, offset?: number): Promise<NodePostgresRevision[]> =>
-      ctx.rpc("revision", "list", revisionListSchema, [limit, offset]),
+    list: (
+      limit?: number,
+      offset?: number,
+      meaningfulOnly?: boolean,
+    ): Promise<NodePostgresRevision[]> =>
+      ctx.rpc("revision", "list", revisionListSchema, [
+        limit,
+        offset,
+        meaningfulOnly,
+      ]),
     details: (
       revisionId: number,
     ): Promise<NodePostgresRevisionDetails | null> =>
