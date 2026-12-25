@@ -603,7 +603,6 @@ jobs:
     if: false
     name: Ubuntu PPA
     needs: [prepare-release, publish-release]
-    if: ${{ !cancelled() && needs.prepare-release.result == 'success' && needs.publish-release.result == 'success' && needs.publish-release.outputs.has_deb == 'true' }}
     uses: ./.github/workflows/ppa-publish.yml
     with:
       build_number: ${{ needs.prepare-release.outputs.build_number }}
