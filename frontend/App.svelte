@@ -9,6 +9,7 @@
     openPresetList,
     openPersonaList,
     openTogglePresetList,
+    openInternalBackupList,
     presetSelectCallback,
     personaSelectCallback,
     MobileGUI,
@@ -230,6 +231,7 @@
   const botPresetLoader = () => import("./lib/Setting/botpreset.svelte");
   const personaLoader = () => import("./lib/Setting/listedPersona.svelte");
   const togglePresetLoader = () => import("./lib/Others/TogglePresetList.svelte");
+  const internalBackupLoader = () => import("./lib/Others/InternalBackupModal.svelte");
   const bookmarkLoader = () => import("./lib/Others/BookmarkList.svelte");
   const messageSearchLoader = () => import("./lib/Others/MessageSearch.svelte");
   const hypaModalLoader = () => import("./lib/Others/HypaV3Modal.svelte");
@@ -587,6 +589,16 @@
       props={{
         close: () => {
           $openTogglePresetList = false;
+        },
+      }}
+    />
+  {/if}
+  {#if $openInternalBackupList}
+    <LazyComponent
+      loader={internalBackupLoader}
+      props={{
+        close: () => {
+          $openInternalBackupList = false;
         },
       }}
     />

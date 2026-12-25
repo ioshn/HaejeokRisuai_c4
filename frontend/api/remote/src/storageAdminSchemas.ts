@@ -377,7 +377,7 @@ export const nodeBackupConfigSchema = z.object({
   managedByEnvironment: z.boolean(),
   mirroring: z.object({ enabled: z.boolean() }),
   snapshot: z.object({ enabled: z.boolean(), intervalMinutes: z.number() }),
-  params: z.record(z.string(), z.json()),
+  params: nullable(z.record(z.string(), z.json())),
   primaryRevision: nullable(z.number()),
   backupRevision: nullable(z.number()),
   lag: nullable(z.number()),

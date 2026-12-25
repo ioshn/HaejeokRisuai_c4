@@ -182,16 +182,20 @@ export async function beginAuditRevision(
 
 /**
  * Lists recent storage revisions ordered by ID descending with audit change counts.
+ * Uses a bounded subquery and indexed per-revision count so large `audit_log`
+ * tables are never full-scanned.
  *
- * @param db - Kysely database instance.
- * @param limit - Optional maximum number of revisions to return (capped at 500).
- * @returns Ordered list of revision summaries.
+ * @param db - Kysely database instance. / Kysely 데이터베이스 인스턴스.
+ * @param limit - Maximum number of revisions to return (default 200, max 500). / 반환할 최대 리비전 수 (기본 200, 최대 500).
+ * @param offset - Zero-based offset for pagination (default 0). / 페이지네이션용 0-기반 오프셋 (기본 0).
+ * @returns Ordered list of revision summaries. / 정렬된 리비전 요약 목록.
  */
 export async function listRevisions(
   db: Kysely<PostgresDatabase>,
   limit?: number,
+  offset?: number,
 ): Promise<NodePostgresRevision[]> {
-  let parsedLimit: number | null = null;
+  let parsedLimit = 200;
   if (limit !== undefined) {
     const n = Number(limit);
     if (!Number.isSafeInteger(n) || n <= 0) {
@@ -199,29 +203,56 @@ export async function listRevisions(
     }
     parsedLimit = Math.min(n, 500);
   }
-
-  let query = db
-    .selectFrom("system.revisions as revision")
-    .leftJoin("system.audit_log as audit", "audit.revision_id", "revision.id")
-    .select([
-      "revision.id",
-      "revision.storage_revision",
-      "revision.database_initialized",
-      "revision.scope",
-      "revision.action",
-      "revision.restored_from_revision",
-      "revision.created_at",
-      sql<number>`COUNT(audit.sequence)::integer`.as("change_count"),
-    ])
-    .groupBy("revision.id")
-    .orderBy("revision.id", "desc");
-
-  if (parsedLimit !== null) {
-    query = query.limit(parsedLimit);
+  let parsedOffset = 0;
+  if (offset !== undefined) {
+    const off = Number(offset);
+    if (!Number.isSafeInteger(off) || off < 0) {
+      throw new PostgresPayloadError("offset must be a non-negative integer");
+    }
+    parsedOffset = off;
   }
 
-  const rows = await query.execute();
-  return rows.map((row) => ({
+  const rows = await sql<{
+    id: string | number;
+    storage_revision: string | number | null;
+    database_initialized: boolean | null;
+    scope: "database" | "cold-storage" | "restore";
+    action: string;
+    restored_from_revision: string | number | null;
+    created_at: Date | string;
+    change_count: string | number;
+  }>`
+    SELECT
+      revision.id,
+      revision.storage_revision,
+      revision.database_initialized,
+      revision.scope,
+      revision.action,
+      revision.restored_from_revision,
+      revision.created_at,
+      (
+        SELECT COUNT(*)::integer
+        FROM system.audit_log AS audit
+        WHERE audit.revision_id = revision.id
+      ) AS change_count
+    FROM (
+      SELECT
+        id,
+        storage_revision,
+        database_initialized,
+        scope,
+        action,
+        restored_from_revision,
+        created_at
+      FROM system.revisions
+      ORDER BY id DESC
+      LIMIT ${parsedLimit}
+      OFFSET ${parsedOffset}
+    ) AS revision
+    ORDER BY revision.id DESC
+  `.execute(db);
+
+  return rows.rows.map((row) => ({
     id: Number(row.id),
     storage_revision:
       row.storage_revision === null ? null : Number(row.storage_revision),

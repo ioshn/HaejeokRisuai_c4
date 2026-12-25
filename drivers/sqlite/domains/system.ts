@@ -152,10 +152,17 @@ export class RevisionStorage implements ISqlStorageDomain<"revision"> {
    * Lists recent storage revisions.
    * 최근 저장소 리비전 목록을 조회한다.
    */
-  async list(limit?: number): Promise<NodePostgresRevision[]> {
+  async list(limit?: number, offset?: number): Promise<NodePostgresRevision[]> {
     const startedAt = Date.now();
-    revisionLog.debug("revision.list start", { limit: limit ?? null });
-    const revisions = await revisionUtils.listRevisions(this.ctx.db, limit);
+    revisionLog.debug("revision.list start", {
+      limit: limit ?? null,
+      offset: offset ?? null,
+    });
+    const revisions = await revisionUtils.listRevisions(
+      this.ctx.db,
+      limit,
+      offset,
+    );
     revisionLog.debug("revision.list done", {
       count: revisions.length,
       ms: Date.now() - startedAt,

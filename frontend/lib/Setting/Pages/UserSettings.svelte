@@ -185,13 +185,8 @@
         }
     }
 
-    async function restoreInternalBackup() {
-        if (
-            (await alertConfirm(m.backupLoadConfirm())) &&
-            (await alertConfirm(m.backupLoadConfirm2()))
-        ) {
-            void loadInternalBackup();
-        }
+    function restoreInternalBackup() {
+        void loadInternalBackup();
     }
 
     async function loadDriveBackup() {

@@ -33,7 +33,7 @@
     let selectedScope = $state<HistoryScopeFilter>('all')
     let selectedAction = $state<string>('all')
     let actionSearch = $state('')
-    let pageSize = $state<number | 'all'>('all')
+    let pageSize = $state<number | 'all'>(50)
     let displayedCount = $state<number>(100)
     let expandedRevisionId = $state<number | null>(null)
 

@@ -127,7 +127,7 @@
      */
     function syncBackupFormFromConfig(source: NodeBackupConfig) {
         setLocalBackup(source)
-        if (!source.configured || !source.vendor) return
+        if (!source.configured || !source.vendor || !source.params) return
         backupVendor = source.vendor
         applyVendorParams(source.vendor, source.params)
         backupMirroring = source.mirroring.enabled

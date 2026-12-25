@@ -315,7 +315,7 @@
      * @param current - Backup configuration returned by the server. 서버가 반환한 백업 설정.
      */
     function applyBackupConfigToForm(current: NodeBackupConfig) {
-        if (!current.configured || !current.vendor) return
+        if (!current.configured || !current.vendor || !current.params) return
         backupVendor = current.vendor
         const params = current.params
         backupPgConnectionString = textOrEmpty(readJsonString(params, 'connectionString'))

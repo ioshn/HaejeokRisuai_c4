@@ -365,7 +365,7 @@
      */
     function applyBackupConfigToForm(backupConfig: NodeBackupConfig): void {
         backupVendor = backupConfig.vendor
-        const p = backupConfig.params
+        const p = backupConfig.params ?? {}
         backupPgConnectionString = coerceJsonString(p.connectionString)
         backupPoolMax = coerceJsonNumber(p.poolMax, 10)
         if (backupConfig.vendor === 'oracle') {

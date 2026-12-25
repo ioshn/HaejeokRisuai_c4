@@ -1,16 +1,8 @@
-import { BaseDirectory, readDir, readFile } from "@tauri-apps/plugin-fs";
-import { isTauri } from "../../platform";
-import { alertNormal, alertSelect } from "../../../gui/alert";
-import { decodeRisuSave } from "../../../storage/backup/risuSave";
-import { installStartupData } from "../../../storage/database/databaseLifecycle";
-import { forageStorage } from "../storage";
-import { parseJsonObject } from "@risuai/protocol/jsonValue.ts";
-import { legacyDatabaseSchema } from "../../../storage/database/legacyDatabaseSchema";
-
 /**
  * Retrieves the database backups.
+ * 데이터베이스 백업(최근 SQL 리비전 ID 목록)을 조회함.
  *
- * @returns {Promise<number[]>} - A promise that resolves to an array of backup timestamps.
+ * @returns Promise resolving to an array of recent revision IDs. / 최근 리비전 ID 배열을 반환하는 프로미스.
  */
 export async function getDbBackups() {
   // SQL-only: return revision IDs from the SQL backend.
@@ -30,68 +22,6 @@ export async function getDbBackups() {
 }
 
 export async function loadInternalBackup() {
-  const keys = isTauri
-    ? (await readDir("database", { baseDir: BaseDirectory.AppData })).map(
-        (v) => {
-          return v.name;
-        },
-      )
-    : await forageStorage.keys();
-  const internalBackups: string[] = [];
-  for (const key of keys) {
-    if (key.includes("dbbackup-")) internalBackups.push(key);
-  }
-
-  const selectOptions = [
-    "Cancel",
-    ...internalBackups.map((a) => {
-      return new Date(
-        Number.parseInt(a.replace("database/dbbackup-", "").replace("dbbackup-", "")) *
-          100,
-      ).toLocaleString();
-    }),
-  ];
-
-  const alertResult = Number.parseInt(await alertSelect(selectOptions)) - 1;
-
-  if (alertResult === -1) return;
-
-  const selectedBackup = internalBackups[alertResult];
-
-  const data = isTauri
-    ? await readFile("database/" + selectedBackup, {
-        baseDir: BaseDirectory.AppData,
-      })
-    : await forageStorage.getItem(selectedBackup);
-
-  const decodedRaw: unknown = await decodeRisuSave(
-    new Uint8Array(Buffer.from(data)),
-  );
-  const decoded = legacyDatabaseSchema.safeParse(decodedRaw);
-  if (!decoded.success) {
-    throw new Error("Decoded backup is not a database object");
-  }
-  const database = decoded.data;
-  const { getSqlStorage } = await import(
-    "../../../storage/sql/sqlStorageFactory"
-  );
-  const storage = await getSqlStorage();
-  const { restoreUpstreamPluginStorage } = await import(
-    "@risuai/backup-core/format/upstreamPluginStorage"
-  );
-  const { getColdStorageItem } = await import(
-    "../../../process/coldstorage/coldstorage.svelte"
-  );
-  database.pluginCustomStorage = await restoreUpstreamPluginStorage(
-    parseJsonObject(database.pluginCustomStorage) ?? undefined,
-    getColdStorageItem,
-  );
-  await storage.replace(database);
-  const { loadInitialData } = await import(
-    "../../../bootstrap/loadInitialData"
-  );
-  const startup = await loadInitialData(storage);
-
-  await installStartupData(startup, storage);
-  alertNormal("Loaded backup");
+  const { openInternalBackupList } = await import("../../stores.svelte");
+  openInternalBackupList.set(true);
 }

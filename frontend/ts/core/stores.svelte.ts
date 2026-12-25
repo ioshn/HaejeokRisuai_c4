@@ -125,6 +125,7 @@ export const moduleBackgroundEmbedding = writable("");
 export const openPresetList = writable(false);
 export const openPersonaList = writable(false);
 export const openTogglePresetList = writable(false);
+export const openInternalBackupList = writable(false);
 export const openModuleChatMenu = writable(false);
 export const presetSelectCallback = writable<((index: number) => void) | null>(
   null,

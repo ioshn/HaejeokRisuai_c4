@@ -40,6 +40,8 @@
     let configEnabled = $state<boolean | null>(null)
     let tables = $state<NodePostgresTableInfo[]>([])
     let revisions = $state<NodePostgresRevision[]>([])
+    let revisionsLoaded = $state(false)
+    let statsLoaded = $state(false)
     let tokenUsage = $state<NodePostgresTokenUsage[]>([])
     let busy = $state(false)
     let error = $state('')
@@ -244,6 +246,29 @@
         thumbnailUrls.clear()
     }
 
+    async function loadTabData(tab: DbExplorerTabType, force = false) {
+        if (!configEnabled) return
+        busy = true
+        error = ''
+        try {
+            const storage = getNodeStorage().sql
+            if (tab === 'tables') {
+                tables = await storage.table.list()
+            } else if (tab === 'history' && (force || !revisionsLoaded)) {
+                revisions = await storage.revision.list(200)
+                revisionsLoaded = true
+            } else if (tab === 'stats' && (force || !statsLoaded)) {
+                tokenUsage = await storage.stats.tokenUsage()
+                remoteBotStats = typeof storage.stats.botChats === 'function' ? await storage.stats.botChats() : null
+                statsLoaded = true
+            }
+        } catch (err) {
+            error = `${err}`
+        } finally {
+            busy = false
+        }
+    }
+
     async function refreshTables() {
         busy = true
         error = ''
@@ -251,10 +276,24 @@
             const storage = getNodeStorage().sql
             const config = await storage.getServerConfig()
             configEnabled = config.enabled
-            tables = config.enabled ? await storage.table.list() : []
-            revisions = config.enabled ? await storage.revision.list() : []
-            tokenUsage = config.enabled ? await storage.stats.tokenUsage() : []
-            remoteBotStats = config.enabled && typeof storage.stats.botChats === 'function' ? await storage.stats.botChats() : null
+            revisionsLoaded = false
+            statsLoaded = false
+            if (!config.enabled) {
+                tables = []
+                revisions = []
+                tokenUsage = []
+                remoteBotStats = null
+                return
+            }
+            tables = await storage.table.list()
+            if (currentTab === 'history') {
+                revisions = await storage.revision.list(200)
+                revisionsLoaded = true
+            } else if (currentTab === 'stats') {
+                tokenUsage = await storage.stats.tokenUsage()
+                remoteBotStats = typeof storage.stats.botChats === 'function' ? await storage.stats.botChats() : null
+                statsLoaded = true
+            }
         } catch (err) {
             error = `${err}`
         } finally {
@@ -329,6 +368,7 @@
             botCount={botStats.length}
             onSelectTab={(tab: DbExplorerTabType) => {
                 currentTab = tab
+                void loadTabData(tab)
             }}
         />
 

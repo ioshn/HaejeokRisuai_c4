@@ -148,7 +148,7 @@ export interface NodeBackupConfig {
   managedByEnvironment: boolean;
   mirroring: NodeBackupMirroringConfig;
   snapshot: NodeBackupSnapshotConfig;
-  params: JsonObject;
+  params: JsonObject | null;
   primaryRevision: number | null;
   backupRevision: number | null;
   lag: number | null;
