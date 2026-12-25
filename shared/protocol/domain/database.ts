@@ -584,28 +584,33 @@ export type DomainStoreSettingKey =
 
 export type ChatAuxModelTask = "memory" | "translate" | "emotion" | "otherAx";
 
-export interface ChatModelBinding {
+export type ChatModelBinding = {
   main: string;
   sub: string;
   /** When false every auxiliary task uses `sub`. */
   separateAux: boolean;
-  aux: Record<ChatAuxModelTask, string>;
-}
+  aux: {
+    memory: string;
+    translate: string;
+    emotion: string;
+    otherAx: string;
+  };
+};
 
-export interface TogglePreset {
+export type TogglePreset = {
   name: string;
   /** `toggle_<key>` to value. */
-  values: Record<string, string>;
+  values: { [key: string]: string };
   /** Name of the prompt preset that was active when this was saved. */
   promptPresetName?: string;
-}
+};
 
-export interface PromptPresetFolder {
+export type PromptPresetFolder = {
   id: string;
   name: string;
-}
+};
 
-export interface RoleCustomFlagOverrides {
+export type RoleCustomFlagOverrides = {
   main?: {
     geminiThinking?: "default" | "on" | "off";
     geminiBlockOff?: "default" | "on" | "off";
@@ -616,7 +621,7 @@ export interface RoleCustomFlagOverrides {
     geminiBlockOff?: "default" | "on" | "off";
     hasStreaming?: "default" | "on" | "off";
   };
-}
+};
 
 export interface CustomSideBarItem {
   id: string;

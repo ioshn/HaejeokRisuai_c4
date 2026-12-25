@@ -216,7 +216,12 @@ export async function activatePresetWithPolicy(
       }
     }
     if (policy.doNotChangeSeperateModels) {
-      Object.assign(patch, safeStructuredClone(getSeparateModelSettings(previousPreset)));
+      Object.assign(
+        patch,
+        safeStructuredClone(
+          getSeparateModelSettings(createPresetSettings(previousPreset)),
+        ),
+      );
     }
     if (policy.doNotChangeFallbackModels) {
       patch.fallbackModels = safeStructuredClone(previousPreset.fallbackModels);

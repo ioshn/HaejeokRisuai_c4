@@ -1660,7 +1660,7 @@
   "modelReasoningEffortDesc": "Saved per role (main/sub) and model+provider combination across preset changes. (Default: Main High / Sub Low)",
   "roleCustomFlagOverrideLabel": "Flag Overrides (Ignore Preset)",
   "roleCustomFlagDefault": "Default",
-  "modelAdditionalParamsDesc": "One per line. Supports `key=value` / `key=json::{...}` / `header::Name=value` / `key={{none}}`. Persistently saved per model ID regardless of preset changes.",
+  "modelAdditionalParamsDesc": "One per line. Supports key=value / key=json::... / header::Name=value / key=none. Persistently saved per model ID regardless of preset changes.",
   "presetAdditionalParamsDesc": "Additional parameters stored on the active prompt preset. Combined with the per-model parameters at request time.",
   "doNotChangeMainAndSubModels": "Keep Main/Auxiliary Models on Preset Change",
   "scrollNavButtonType": "Scroll Button Type",

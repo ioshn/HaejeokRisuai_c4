@@ -197,9 +197,10 @@ jobs:
         run: pnpm test
 
   android-test:
+    # This fork targets Termux only.
+    if: false
     name: Linux / Android Low-Memory Test
     needs: changes
-    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -230,9 +231,9 @@ jobs:
           path: android/app/build/reports/tests/
 
   android-e2e-test:
+    if: false
     name: Linux / Android E2E (API 34)
     needs: changes
-    if: needs.changes.outputs.android_e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -284,9 +285,9 @@ jobs:
           retention-days: 14
 
   tauri-build-check:
+    if: false
     name: Linux / Tauri Build
     needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.tauri == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -299,9 +300,9 @@ jobs:
         run: pnpm tauribuild
 
   tauri-check:
+    if: false
     name: Linux / Tauri Rust Check
     needs: changes
-    if: needs.changes.outputs.tauri == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -329,9 +330,9 @@ jobs:
         run: cargo check --manifest-path src-tauri/Cargo.toml
 
   tauri-windows-check:
+    if: false
     name: Windows / Tauri Rust Check
     needs: changes
-    if: needs.changes.outputs.tauri == 'true'
     runs-on: windows-latest
     permissions:
       contents: read

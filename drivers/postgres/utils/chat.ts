@@ -483,6 +483,24 @@ const CHAT_FIELD_READERS: ChatFieldReaders = {
     ),
   activeBtwSessionId: (_row, related) =>
     readAttribute(related.attributes, "activeBtwSessionId", z.string()),
+  bindedBotPreset: (_row, related) =>
+    readAttribute(related.attributes, "bindedBotPreset", z.string()),
+  modelBinding: (_row, related) =>
+    readAttribute(
+      related.attributes,
+      "modelBinding",
+      z.object({
+        main: z.string(),
+        sub: z.string(),
+        separateAux: z.boolean(),
+        aux: z.object({
+          memory: z.string(),
+          translate: z.string(),
+          emotion: z.string(),
+          otherAx: z.string(),
+        }),
+      }),
+    ),
 };
 
 /**

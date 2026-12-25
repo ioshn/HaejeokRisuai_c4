@@ -163,6 +163,8 @@ export class BranchStorage implements ISqlStorageDomain<"branch"> {
       branchId,
       ms: Date.now() - startedAt,
     });
+  }
+
   /**
    * Deletes an empty, inactive, non-root branch that owns no messages or children.
    * 메시지와 하위 브랜치가 없고 비활성 상태인 비-루트 빈 브랜치를 삭제한다.

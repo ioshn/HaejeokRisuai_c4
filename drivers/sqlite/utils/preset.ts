@@ -166,6 +166,7 @@ const PRESET_SETTING_DEFAULTS: {
   }),
   modelTools: () => [],
   verbosity: () => 1,
+  presetAdditionalParams: () => "",
   dynamicOutput: () => undefined,
 };
 
