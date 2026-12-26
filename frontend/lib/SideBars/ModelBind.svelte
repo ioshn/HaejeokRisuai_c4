@@ -7,6 +7,7 @@
     import {
         CHAT_AUX_MODEL_TASKS,
         emptyChatModelBinding,
+        isChatModelBindingActive,
     } from "src/ts/process/request/chatModelBinding";
     import type {
         ChatAuxModelTask,
@@ -58,9 +59,15 @@
     let currentChat = $derived(chatQuery.data);
     let activePreset = $derived(presetQuery.data);
 
+    let hasBinding = $derived(
+        isChatModelBindingActive(currentChat?.modelBinding),
+    );
     let shown = $derived<ChatModelBinding>(
-        currentChat?.modelBinding ??
-            emptyChatModelBinding(activePreset?.seperateModelsForAxModels ?? false),
+        hasBinding && currentChat?.modelBinding
+            ? currentChat.modelBinding
+            : emptyChatModelBinding(
+                  activePreset?.seperateModelsForAxModels ?? false,
+              ),
     );
 
     const modelName = (id: string | undefined) =>
@@ -73,7 +80,7 @@
     let defaultMainLabel = $derived(inherit(activePreset?.aiModel));
     let defaultSubLabel = $derived(inherit(activePreset?.subModel));
 
-    async function persistBinding(next: ChatModelBinding | undefined) {
+    async function persistBinding(next: ChatModelBinding) {
         const chatId = activeSelection.chatId;
         if (!chatId) return;
         const sql = await getSqlStorage();
@@ -82,8 +89,11 @@
 
     function cloneCurrent(): ChatModelBinding {
         const base =
-            currentChat?.modelBinding ??
-            emptyChatModelBinding(activePreset?.seperateModelsForAxModels ?? false);
+            hasBinding && currentChat?.modelBinding
+                ? currentChat.modelBinding
+                : emptyChatModelBinding(
+                      activePreset?.seperateModelsForAxModels ?? false,
+                  );
         const cloned = safeStructuredClone($state.snapshot(base));
         cloned.aux ??= emptyChatModelBinding().aux;
         return cloned;
@@ -108,11 +118,11 @@
     }
 
     function unbind() {
-        void persistBinding(undefined);
+        void persistBinding(emptyChatModelBinding(false));
     }
 
     async function saveAsDefault() {
-        if (!currentChat?.modelBinding) return;
+        if (!hasBinding || !currentChat?.modelBinding) return;
         if (!(await alertConfirm(m.modelBindingSetDefaultConfirm()))) return;
         const sql = await getSqlStorage();
         await sql.setting.set(
@@ -187,7 +197,7 @@
             </div>
         {/if}
     {/key}
-    {#if currentChat?.modelBinding}
+    {#if hasBinding}
         <div class="flex gap-1">
             <button
                 class="flex-1 text-xs text-textcolor2 hover:text-textcolor cursor-pointer py-1"

@@ -31,6 +31,7 @@ export type RevisionAction =
   | "message:delete"
   | "branch:create"
   | "branch:activate"
+  | "branch:deleteEmpty"
   | "authorNote:create"
   | "authorNote:update"
   | "authorNote:delete"

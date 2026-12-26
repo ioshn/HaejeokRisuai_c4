@@ -8,6 +8,7 @@
     import { persistNewChatMessages } from 'src/ts/storage/sql/messagePersistence';
     import { DownloadIcon, SquarePenIcon, HardDriveUploadIcon, PlusIcon, TrashIcon, XIcon } from "@lucide/svelte";
     import { importChat } from "../../ts/process/chat/io";
+    import { newChatBindingDefaults } from "src/ts/chatBindings";
     import { findCharacterbyId } from "../../ts/character/lookup";
     import TextInput from "../UI/GUI/TextInput.svelte";
     import { changeChatTo } from "src/ts/core/globalApi.svelte";
@@ -147,6 +148,10 @@
                 const sql = await getSqlStorage()
                 const newChat = await sql.chat.create(chaId, `New Chat ${len + 1}`, 0)
                 const newChatId = newChat.id
+                const bindingDefaults = await newChatBindingDefaults()
+                if (newChatId && Object.keys(bindingDefaults).length > 0) {
+                    await sql.chat.update(newChatId, bindingDefaults)
+                }
 
                 const initialMessages: Message[] = []
                 if (charInfoQuery.data?.type === 'group') {

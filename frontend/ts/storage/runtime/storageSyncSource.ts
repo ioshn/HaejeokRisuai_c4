@@ -42,6 +42,8 @@ const CHAT_READ_KEYS: [keyof ChatFields, ...(keyof ChatFields)[]] = [
   "scriptstate",
   "modules",
   "bindedPersona",
+  "bindedBotPreset",
+  "modelBinding",
   "fmIndex",
   "hypaV3Data",
   "folderId",

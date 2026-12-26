@@ -502,6 +502,8 @@ export interface DatabaseSettings extends PresetSettings {
   roleCustomFlagOverrides?: RoleCustomFlagOverrides;
   /** Enable AI chat title rename action in chat options menu. */
   enableAiChatTitle?: boolean;
+  /** Use stacked PocketRisu message card layout (icon/name header -> full-width body -> footer toolbar). */
+  stackedMessageCardLayout?: boolean;
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;

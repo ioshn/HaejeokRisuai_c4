@@ -199,7 +199,7 @@ import type { PromptItem } from "@risuai/protocol/domain/promptTypes.ts";
             const values = await snapshotToggleValues();
             await sql.setting.set("defaultToggleValues", values);
         } else if (choice === "1") {
-            await sql.setting.set("defaultToggleValues", undefined);
+            await sql.setting.delete("defaultToggleValues");
         }
     }
 </script>

@@ -2611,5 +2611,6 @@
   "toggleDefaultSavedButton": "기본 토글 저장됨 (변경)",
   "toggleSetDefaultConfirm": "현재 토글 값을 새 채팅의 기본값으로 사용할까요?",
   "toggleDefaultOverwrite": "현재 토글로 덮어쓰기",
-  "toggleDefaultClear": "기본값 지우기"
+  "toggleDefaultClear": "기본값 지우기",
+  "stackedMessageCardLayout": "메시지 카드 상단 헤더 레이아웃 (전체 폭 본문)"
 }

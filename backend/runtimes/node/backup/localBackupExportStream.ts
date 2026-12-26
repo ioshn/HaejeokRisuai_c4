@@ -83,6 +83,8 @@ const ALL_CHAT_KEYS = Object.freeze([
   "scriptstate",
   "modules",
   "bindedPersona",
+  "bindedBotPreset",
+  "modelBinding",
   "fmIndex",
   "hypaV3Data",
   "folderId",

@@ -293,7 +293,30 @@ async function formatTavernChat(chat: string, charName: string): Promise<string>
     .replace(/((\{\{)|<)([Cc]har)(=.+)?((\}\})|>)/g, charName);
 }
 
-function buildDuplicatePatch(sourceFields: ChatFields) {
+function remapBookmarks(
+  bookmarks: ChatFields["bookmarks"],
+  idMap: Map<string, string>,
+): ChatFields["bookmarks"] {
+  if (!bookmarks) return undefined;
+  const remapped: NonNullable<ChatFields["bookmarks"]> = [];
+  for (const bookmark of bookmarks) {
+    const nextId = idMap.get(bookmark.messageId);
+    if (!nextId) continue;
+    remapped.push(
+      bookmark.name !== undefined
+        ? { messageId: nextId, name: bookmark.name }
+        : { messageId: nextId },
+    );
+  }
+  return remapped;
+}
+
+function buildDuplicatePatch(
+  sourceFields: ChatFields,
+  idMap: Map<string, string>,
+) {
+  const remappedBookmarks = remapBookmarks(sourceFields.bookmarks, idMap);
+
   return {
     note: sourceFields.note,
     localLore: safeStructuredClone(sourceFields.localLore),
@@ -318,6 +341,7 @@ function buildDuplicatePatch(sourceFields: ChatFields) {
       ? safeStructuredClone(sourceFields.hypaV3Data)
       : undefined,
     folderId: sourceFields.folderId,
+    bookmarks: remappedBookmarks,
     useLocallySetGlobalVariables: sourceFields.useLocallySetGlobalVariables,
     GLGlobalVariables: sourceFields.GLGlobalVariables
       ? safeStructuredClone(sourceFields.GLGlobalVariables)
@@ -331,7 +355,12 @@ function buildDuplicatePatch(sourceFields: ChatFields) {
 export async function duplicateChat(
   characterIndex: number,
   chatIndex: number,
-  options: { selectNew?: boolean; characterId?: string; chatId?: string } = {},
+  options: {
+    selectNew?: boolean;
+    insertIndex?: number;
+    characterId?: string;
+    chatId?: string;
+  } = {},
 ): Promise<ChatFields | null> {
   const sql = await getSqlStorage();
   let chaId = options.characterId || activeSelection.chaId || undefined;
@@ -355,22 +384,38 @@ export async function duplicateChat(
   }
   if (!sourceChatId) return null;
 
-  const [sourceFields, sourceMessages] = await Promise.all([
+  const [sourceFields, sourceMessages, chatCount] = await Promise.all([
     sql.chat.read(sourceChatId, ...CHAT_READ_KEYS),
     sql.message.list(sourceChatId, { mode: "full" }),
+    sql.chat.count(chaId),
   ]);
+
+  const sourcePosition =
+    typeof sourceFields.position === "number" && sourceFields.position >= 0
+      ? sourceFields.position
+      : chatIndex;
+  const requestedPosition =
+    options.insertIndex ?? (options.selectNew ? 0 : sourcePosition + 1);
+  const insertPosition = Math.max(0, Math.min(requestedPosition, chatCount));
 
   const created = await sql.chat.create(
     chaId,
     `${sourceFields.name || "Chat"} (Copy)`,
+    insertPosition,
   );
-  await sql.chat.update(created.id, buildDuplicatePatch(sourceFields));
 
-  const clonedMessages: Message[] = sourceMessages.map((msg) => ({
-    ...safeStructuredClone(msg),
-    chatId: v4(),
-  }));
+  const idMap = new Map<string, string>();
+  const clonedMessages: Message[] = sourceMessages.map((msg) => {
+    const oldId = msg.chatId;
+    const newId = v4();
+    if (oldId && !idMap.has(oldId)) idMap.set(oldId, newId);
+    return {
+      ...safeStructuredClone(msg),
+      chatId: newId,
+    };
+  });
   await persistNewChatMessages(chaId, created.id, clonedMessages);
+  await sql.chat.update(created.id, buildDuplicatePatch(sourceFields, idMap));
 
   if (activeSelection.chaId === chaId && options.selectNew) {
     selectChat(created.id);

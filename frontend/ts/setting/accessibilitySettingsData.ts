@@ -223,6 +223,20 @@ export const accessibilitySettingsItems: SettingItem[] = [
     keywords: ["scroll", "button", "navigate", "message"],
   },
   {
+    id: "acc.stackedMessageCardLayout",
+    type: "check",
+    labelKey: "stackedMessageCardLayout",
+    fallbackLabel: "Message card stacked layout",
+    bindKey: "stackedMessageCardLayout",
+    getValue: (ctx) => ctx.db.stackedMessageCardLayout ?? true,
+    setValue: (ctx, val) => {
+      if (typeof val === "boolean") {
+        ctx.db.stackedMessageCardLayout = val;
+      }
+    },
+    keywords: ["message", "card", "layout", "stacked", "avatar", "width"],
+  },
+  {
     id: "acc.hamburgerButtonBottom",
     type: "check",
     labelKey: "hamburgerButtonBottom",

@@ -64,7 +64,7 @@ const SETTING_KEYS = [
   "showChatTabs", "showDeprecatedTriggerV1", "showDeprecatedTriggerV2", "showFirstMessagePages", "showFolderName", "showMemoryLimit",
   "showMenuChatList", "showMenuHypaMemoryModal", "showPromptComparison", "showSavingIcon", "showTranslationLoading", "showUnrecommended",
   "sideBarSize", "sideMenuRerollButton", "simplifiedToolUse", "skipSavingAssetsOnWebSync", "stabilityKey", "stabilityModel",
-  "stabllityStyle", "statics", "streamGeminiThoughts", "streamingDisplayOptimizationMode", "strictJsonSchema", "subModel",
+  "stabllityStyle", "stackedMessageCardLayout", "statics", "streamGeminiThoughts", "streamingDisplayOptimizationMode", "strictJsonSchema", "subModel",
   "supaMemoryKey", "supaMemoryPrompt", "supaModelType", "swipe", "systemContentReplacement", "systemRoleReplacement",
   "temperature", "templateDefaultVariables", "textAreaSize", "textAreaTextSize", "textBorder", "textScreenBorder",
   "textScreenColor", "textScreenRounded", "textTheme", "textgenWebUIBlockingURL", "textgenWebUIStreamURL", "theme",
