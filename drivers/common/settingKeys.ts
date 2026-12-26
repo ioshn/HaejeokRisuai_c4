@@ -25,7 +25,7 @@ const SETTING_KEYS = [
   "deepseekThinkingType", "defaultModelBinding", "defaultToggleValues", "descriptionPrefix", "didFirstSetup", "disableAprilFools", "disableSeperateParameterChangeOnPresetChange", "doNotChangeFallbackModels",
   "doNotChangeMainAndSubModels", "doNotChangeSeperateModels", "dynamicAssets", "dynamicAssetsEditDisplay", "dynamicModelRegistry", "dynamicOutput", "echoDelay",
   "echoMessage", "elevenLabKey", "emotionProcesser", "emotionPrompt", "emotionPrompt2", "enableBlockPartialEdit",
-  "enableBookmark", "enableCustomFlags", "enableDevTools", "enableDragPartialEdit", "enableModuleSubModel", "enableRemoteSaving",
+  "enableBookmark", "enableCustomFlags", "enableDevTools", "enableDragPartialEdit", "enableAiChatTitle", "enableModuleSubModel", "enableRemoteSaving",
   "enableRisuaiProTools", "enableScrollToActiveChar", "enabledModules", "epEnabled", "extractJson", "falLora",
   "falLoraName", "falLoraScale", "falModel", "falToken", "fallbackModels", "fallbackWhenBlankResponse",
   "fishSpeechKey", "fixedChatTextarea", "fixedChatTextareaBottomCover", "font", "forceProxyAsOpenAI", "forceReplaceUrl",

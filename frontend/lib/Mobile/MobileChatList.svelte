@@ -252,7 +252,11 @@
     async function handleDuplicateChat(chatIndex: number) {
         activeActionChat = null;
         if (!activeSelection.chaId) return;
-        const duplicated = await duplicateChat($selectedCharID, chatIndex);
+        const chat = chats.at(chatIndex);
+        const duplicated = await duplicateChat($selectedCharID, chatIndex, {
+            characterId: activeSelection.chaId,
+            chatId: chat?.id,
+        });
         if (duplicated) {
             alertNormal("Chat duplicated");
         }

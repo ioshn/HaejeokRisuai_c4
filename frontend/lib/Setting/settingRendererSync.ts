@@ -1,3 +1,4 @@
+import { parseKnownSettingKeys } from "@risuai/drivers/common/settingKeys";
 import type { ISqlStorage } from "@risuai/storage-core/sqlStorage";
 import type { PresetFields, PresetUpdate } from "@risuai/protocol/domain/preset.ts";
 import { PRESET_SETTING_KEYS } from "@risuai/protocol/domain/presetSchema.ts";
@@ -76,7 +77,11 @@ export async function persistDbStateChanges(
     }
   }
   const persistedKeys = await sql.setting.keys();
-  for (const key of persistedKeys) {
+  const candidateKeys = new Set<keyof SettingsState>([
+    ...persistedKeys,
+    ...parseKnownSettingKeys(Object.keys(current)),
+  ]);
+  for (const key of candidateKeys) {
     if (PRESET_SETTING_KEYS.find((presetKey) => presetKey === key) !== undefined) {
       continue;
     }

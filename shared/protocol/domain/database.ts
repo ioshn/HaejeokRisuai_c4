@@ -500,6 +500,8 @@ export interface DatabaseSettings extends PresetSettings {
   modelReasoningEffort?: Record<string, string>;
   /** Per-role custom flag overrides ignoring prompt preset customFlags ("default" | "on" | "off"). */
   roleCustomFlagOverrides?: RoleCustomFlagOverrides;
+  /** Enable AI chat title rename action in chat options menu. */
+  enableAiChatTitle?: boolean;
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;

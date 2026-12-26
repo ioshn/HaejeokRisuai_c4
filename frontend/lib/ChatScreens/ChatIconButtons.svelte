@@ -233,8 +233,8 @@
   {/if}
 {/snippet}
 
-{#snippet majorIconButtonsBody(showNames: boolean)}
-  {#if useChatCopy && !blankMessage}
+{#snippet majorIconButtonsBody(showNames: boolean, part: "all" | "bar" | "menu" = "all")}
+  {#if part !== "bar" && useChatCopy && !blankMessage}
     <button
       class="flex items-center hover:text-blue-500 transition-colors button-icon-copy"
       onclick={handleCopyClick}
@@ -245,7 +245,7 @@
       {/if}
     </button>
   {/if}
-  {#if (idx > -1 || (firstMessage && !blankMessage)) && !renderRawStreaming}
+  {#if part !== "bar" && (idx > -1 || (firstMessage && !blankMessage)) && !renderRawStreaming}
     <button
       class="flex items-center hover:text-blue-500 transition-colors button-icon-export-from"
       onclick={handleExportFrom}
@@ -267,7 +267,7 @@
       {/if}
     </button>
   {/if}
-  {#if idx > -1}
+  {#if part !== "menu" && idx > -1}
     {#if canUseTts()}
       <button
         class="flex items-center hover:text-blue-500 transition-colors button-icon-tts"
@@ -355,6 +355,21 @@
   {/if}
 {/snippet}
 
+{#snippet branchButton(showNames: boolean)}
+  {#if idx > -1}
+    <button
+      title={m.branch()}
+      class="flex items-center hover:text-blue-500 transition-colors button-icon-branch"
+      onclick={handleBranchClick}
+    >
+      <SplitIcon size={20} />
+      {#if showNames}
+        <span class="ml-1">{m.branch()}</span>
+      {/if}
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet minorIconButtonsBody(showNames: boolean)}
   {#if enableBookmark}
     <button
@@ -369,15 +384,6 @@
       {/if}
     </button>
   {/if}
-  <button
-    class="flex items-center hover:text-blue-500 transition-colors"
-    onclick={handleBranchClick}
-  >
-    <SplitIcon size={20} />
-    {#if showNames}
-      <span class="ml-1">{m.branch()}</span>
-    {/if}
-  </button>
   <button
     class="flex items-center hover:text-blue-500 transition-colors"
     onclick={handleDisableClick}
@@ -416,22 +422,21 @@
       <span class="text-xs">{statusMessage}</span>
       <div class="flex items-center ml-2 gap-2">
         {@render translationButton()}
-        {#if window.innerWidth >= 640}
+        {#if !activeCharacter}
           {@render majorIconButtonsBody(false)}
-          {#if activeCharacter}
-            <PopupButton>
-              {@render minorIconButtonsBody(true)}
-            </PopupButton>
-          {/if}
+        {:else if window.innerWidth >= 640}
+          {@render majorIconButtonsBody(false, "bar")}
+          {@render branchButton(false)}
+          <PopupButton>
+            {@render majorIconButtonsBody(true, "menu")}
+            {@render minorIconButtonsBody(true)}
+          </PopupButton>
         {:else}
-          {#if activeCharacter}
-            <PopupButton>
-              {@render majorIconButtonsBody(true)}
-              {@render minorIconButtonsBody(true)}
-            </PopupButton>
-          {:else}
-            {@render majorIconButtonsBody(false)}
-          {/if}
+          {@render branchButton(false)}
+          <PopupButton>
+            {@render majorIconButtonsBody(true)}
+            {@render minorIconButtonsBody(true)}
+          </PopupButton>
         {/if}
         {@render rerolls()}
       </div>

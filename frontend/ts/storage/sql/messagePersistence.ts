@@ -68,13 +68,9 @@ export async function saveChatMessage(
   let position: number;
 
   const storage = await getSqlStorage();
-  try {
-    const existing = await storage.message.list(chatId, { mode: "full" });
-    const idx = existing.findIndex((m) => m.chatId === message.chatId);
-    position = idx >= 0 ? idx : existing.length;
-  } catch {
-    position = 0;
-  }
+  const existing = await storage.message.list(chatId, { mode: "full" });
+  const idx = existing.findIndex((m) => m.chatId === message.chatId);
+  position = idx >= 0 ? idx : existing.length;
 
   try {
     await storage.message.save(chatId, { ...message, position });

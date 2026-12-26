@@ -52,6 +52,7 @@
     translating: boolean;
     retranslate: boolean;
     onStartOriginalEdit: () => void;
+    onCommitOriginalEdit?: () => void;
     onSaveTranslationEdit: () => void | Promise<void>;
     onPartialEditSave: (event: CustomEvent<PartialEditDetail>) => void | Promise<void>;
     getTranslationEditContext: () => Promise<{ key: string; data: string } | null>;
@@ -87,6 +88,7 @@
     translating = $bindable(false),
     retranslate = $bindable(false),
     onStartOriginalEdit,
+    onCommitOriginalEdit,
     onSaveTranslationEdit,
     onPartialEditSave,
     getTranslationEditContext,
@@ -109,11 +111,15 @@
   }
 
   /**
-   * Exits original edit mode from the long-press handler.
-   * 길게 누르기 핸들러에서 원문 편집 모드를 종료함.
+   * Exits original edit mode and saves from the long-press handler.
+   * 길게 누르기 핸들러에서 원문 편집 모드를 종료하고 저장함.
    */
   function handleEditLongPress(): void {
-    editMode = false;
+    if (onCommitOriginalEdit) {
+      onCommitOriginalEdit();
+    } else {
+      editMode = false;
+    }
   }
 
   /**

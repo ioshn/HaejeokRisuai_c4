@@ -105,7 +105,7 @@
   }
 
   let {
-    message = $bindable(""),
+    message = "",
     name = "",
     largePortrait = false,
     isLastMemory,
@@ -266,6 +266,18 @@
    * @param newData - New message body. 새 메시지 본문.
    * @param createBranch - Whether to fork a branch before saving. 저장 전 브랜치 분기 여부.
    */
+  // When the parent remounts or updates `message` after SQL saves, drop any
+  // optimistic override once storage catches up.
+  $effect(() => {
+    void message;
+    if (
+      optimisticMessageText !== null &&
+      message === optimisticMessageText
+    ) {
+      optimisticMessageText = null;
+    }
+  });
+
   async function saveEditedMessage(
     newData: string,
     createBranch = false,
@@ -312,6 +324,11 @@
     editMode = true;
   }
 
+  function handleMessageEditCommit(): void {
+    editMode = false;
+    void edit(false);
+  }
+
   /**
    * Toggles original message editing mode.
    * 원문 메시지 편집 모드를 토글함.
@@ -319,8 +336,7 @@
   function toggleOriginalEdit(): void {
     if (originalEditControlDisabled) return;
     if (editMode) {
-      editMode = false;
-      void edit(false);
+      handleMessageEditCommit();
     } else {
       startOriginalEdit();
     }
@@ -688,6 +704,7 @@
     {partialEditEnabled}
     {chatBodyRevision}
     onStartOriginalEdit={startOriginalEdit}
+    onCommitOriginalEdit={handleMessageEditCommit}
     onSaveTranslationEdit={saveTranslationEdit}
     onPartialEditSave={handlePartialEditSave}
     getTranslationEditContext={getTranslationPartialEditContext}

@@ -55,8 +55,8 @@
   let branchGraphLoading = $state(false);
   let branchGraphLoadGeneration = 0;
 
-  const settingsKeys = ["useExperimental"] as const;
-  const settingsDefaults = { useExperimental: false };
+  const settingsKeys = ["useExperimental", "enableAiChatTitle"] as const;
+  const settingsDefaults = { useExperimental: false, enableAiChatTitle: false };
   const settingsQuery = createSqlQuery({
     query: async () => {
       trackSettingKeys(settingsKeys);
@@ -69,6 +69,7 @@
     ...(settingsQuery.data ?? {}),
   });
   let useExperimental = $derived(settings.useExperimental);
+  let enableAiChatTitle = $derived(settings.enableAiChatTitle);
 
   const charactersQuery = createSqlQuery({
     domains: ["character"],
@@ -520,7 +521,7 @@
       {/if}
 
       {#if $alertStore.type === "addchar" || $alertStore.type === "chatOptions"}
-        <AlertCompAddChar {useExperimental} />
+        <AlertCompAddChar {useExperimental} {enableAiChatTitle} />
       {/if}
     </div>
   </div>

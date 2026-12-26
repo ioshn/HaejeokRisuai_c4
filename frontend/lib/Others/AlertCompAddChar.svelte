@@ -7,9 +7,10 @@
 
   interface Props {
     useExperimental: boolean;
+    enableAiChatTitle?: boolean;
   }
 
-  let { useExperimental }: Props = $props();
+  let { useExperimental, enableAiChatTitle = false }: Props = $props();
 </script>
 
 {#if $alertStore.type === "addchar"}
@@ -112,13 +113,6 @@
           </h1>
           <button
             class="border-darkborderc border py-2 px-8 flex rounded-md hover:ring-2 items-center mt-2"
-            onclick={() => alertStore.set({ type: "none", msg: "4" })}
-          >
-            <span>{m.aiChatTitle()}</span>
-            <ChevronRightIcon class="ml-auto" />
-          </button>
-          <button
-            class="border-darkborderc border py-2 px-8 flex rounded-md hover:ring-2 items-center mt-2"
             onclick={() => {
               alertStore.set({
                 type: "none",
@@ -149,6 +143,15 @@
               <ChevronRightIcon />
             </div>
           </button>
+          {#if enableAiChatTitle}
+            <button
+              class="border-darkborderc border py-2 px-8 flex rounded-md hover:ring-2 items-center mt-2"
+              onclick={() => alertStore.set({ type: "none", msg: "4" })}
+            >
+              <span>{m.aiChatTitle()}</span>
+              <ChevronRightIcon class="ml-auto" />
+            </button>
+          {/if}
           {#if useExperimental}
             <button
               class="border-darkborderc border py-2 px-8 flex rounded-md hover:ring-2 items-center mt-2"
