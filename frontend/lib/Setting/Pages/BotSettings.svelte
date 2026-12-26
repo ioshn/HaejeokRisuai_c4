@@ -16,6 +16,7 @@
     import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
     import { resolveChatBoundModel } from "src/ts/process/request/chatModelBinding";
     import { applyRoleCustomFlagOverridesFromMap } from "src/ts/process/request/modelReasoningEffort";
+    import { pocketRegistryStore } from "src/ts/model/pocketRegistry/state.svelte";
     import PocketRegistryControls from "./Model/PocketRegistryControls.svelte";
     import BotSettingsProviderPanel from "./BotSettingsProviderPanel.svelte";
     import BotSettingsParametersSection from "./BotSettingsParametersSection.svelte";
@@ -73,6 +74,16 @@
     let settingsSaveTimer: ReturnType<typeof setTimeout> | null = null;
     const pendingSettingKeys = new SvelteSet<BotSettingKey>();
 
+    const customModelsKeys = ["customModels"] as const;
+    const customModelsQuery = createSqlQuery({
+        query: async () => {
+            trackSettingKeys(customModelsKeys);
+            const sql = await getSqlStorage();
+            return sql.setting.getMany(customModelsKeys);
+        },
+    });
+    let liveCustomModels = $derived(customModelsQuery.data?.customModels ?? []);
+
     $effect(() => {
         if (settingsInitialized || settingsQuery.data == null) return;
         const values = settingsQuery.data;
@@ -87,7 +98,6 @@
             modelReasoningEffort: values.modelReasoningEffort ?? {},
             roleCustomFlagOverrides: values.roleCustomFlagOverrides ?? { main: {}, sub: {} },
             OaiCompAPIKeys: values.OaiCompAPIKeys ?? {},
-            customModels: values.customModels ?? [],
         };
         appSettings = normalized;
         lastSettingsSnapshot = $state.snapshot(normalized);
@@ -396,10 +406,10 @@
         resolveChatBoundModel(activeChatBindingQuery.data, "submodel") || activePreset.subModel
     );
     let rawModelInfo = $derived(
-        getModelInfo(effectiveMainModelId, { customModels: appSettings.customModels })
+        getModelInfo(effectiveMainModelId, { customModels: liveCustomModels })
     );
     let rawSubModelInfo = $derived(
-        getModelInfo(effectiveSubModelId, { customModels: appSettings.customModels })
+        getModelInfo(effectiveSubModelId, { customModels: liveCustomModels })
     );
     let modelInfo = $derived({
         ...rawModelInfo,
@@ -426,7 +436,7 @@
     let activeKeyIdentifiers = $derived.by(() => {
         const set = new SvelteSet<string>();
         for (const id of configuredModelIds) {
-            const info = getModelInfo(id, { customModels: appSettings.customModels });
+            const info = getModelInfo(id, { customModels: liveCustomModels });
             if (info.keyIdentifier) set.add(info.keyIdentifier);
         }
         return set;
@@ -439,7 +449,7 @@
         modelInfo,
         subModelInfo,
         configuredModelIds,
-        getModelInfo,
+        (modelId) => getModelInfo(modelId, { customModels: liveCustomModels }),
     ));
 
     let isProviderActive = (provider: LLMProvider) => activeProviders.has(provider);
@@ -492,6 +502,12 @@
             { key: 'ooba', inUse: usesOoba },
             { key: 'plugin', inUse: usesCustomPlugin },
             { key: 'echo', inUse: usesEcho },
+            ...pocketRegistryStore.providers
+                .filter((p) => !p.usesDedicatedSettingKey && Boolean(p.keyIdentifier))
+                .map((p) => ({
+                    key: `reg_${p.id}`,
+                    inUse: activeKeyIdentifiers.has(p.keyIdentifier ?? p.id),
+                })),
         ];
         const allOpen = providers.every(p => isProviderOpen(p.key, p.inUse));
         for (const p of providers) {

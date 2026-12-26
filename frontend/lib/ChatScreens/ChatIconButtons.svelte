@@ -16,6 +16,7 @@
     TrashIcon,
     Volume2Icon,
   } from "@lucide/svelte";
+  import { onMount } from "svelte";
   import { longpress } from "src/ts/gui/longtouch";
   import { ConnectionOpenStore } from "src/ts/sync/multiuserState";
   import { openLogExporterFrom, openLogExporterSingle } from "src/ts/logexporter/index";
@@ -188,6 +189,25 @@
       activeCharacter.ttsMode && activeCharacter.ttsMode !== "none",
     );
   }
+
+  let isDesktopWidth = $state(
+    typeof window !== "undefined" ? window.innerWidth >= 640 : true,
+  );
+
+  onMount(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mediaQuery = window.matchMedia("(min-width: 640px)");
+    isDesktopWidth = mediaQuery.matches;
+    const handleChange = (event: MediaQueryListEvent) => {
+      isDesktopWidth = event.matches;
+    };
+    mediaQuery.addEventListener("change", handleChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+    };
+  });
 </script>
 
 {#snippet translationButton(showNames = false)}
@@ -424,7 +444,7 @@
         {@render translationButton()}
         {#if !activeCharacter}
           {@render majorIconButtonsBody(false)}
-        {:else if window.innerWidth >= 640}
+        {:else if isDesktopWidth}
           {@render majorIconButtonsBody(false, "bar")}
           {@render branchButton(false)}
           <PopupButton>

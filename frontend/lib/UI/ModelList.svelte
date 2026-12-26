@@ -56,6 +56,13 @@
     recommendedOnly: !showUnrec,
     groupedByProvider: true
   }));
+
+  function providerGroupKey(provider: { providerName: string; models: Array<{ id: string }> }, index: number): string {
+    if (provider.providerName === "@as-is") {
+      return `@as-is:${provider.models[0]?.id ?? index}`;
+    }
+    return `${provider.providerName}:${index}`;
+  }
 </script>
 
 {#if openOptions}
@@ -87,14 +94,14 @@
       </div>
       <div class="border-t border-darkborderc mb-2"></div>
 
-      {#each providers as provider (provider.providerName)}
+      {#each providers as provider, providerIndex (providerGroupKey(provider, providerIndex))}
         {#if provider.providerName === '@as-is'}
-          {#each provider.models as model (model.id)}
+          {#each provider.models as model, modelIndex (`${model.id}:${modelIndex}`)}
             <button class="hover:bg-selected px-6 py-2 text-lg transition-colors cursor-pointer" onclick={() => { changeModel(model.id); }}>{model.name}</button>
           {/each}
         {:else}
           <Accordion name={provider.providerName}>
-            {#each provider.models.filter(m => !excludesPrefix || !m.id.startsWith(excludesPrefix)) as model (model.id)}
+            {#each provider.models.filter(m => !excludesPrefix || !m.id.startsWith(excludesPrefix)) as model, modelIndex (`${model.id}:${modelIndex}`)}
               <button class="hover:bg-selected px-4 py-2 text-base text-left rounded-lg transition-colors cursor-pointer" onclick={() => { changeModel(model.id); }}>{model.name}</button>
             {/each}
           </Accordion>
@@ -109,7 +116,7 @@
             Auto Model
             <br><span class="text-textcolor2 text-xs">Performance: Auto</span>
           </button>
-          {#each models as model (model.name)}
+          {#each models as model, modelIndex (`${model.name}:${modelIndex}`)}
             <button onclick={() => { changeModel("horde:::" + model.name); }} class="p-2 hover:text-green-500 text-left cursor-pointer">
               {model.name.trim()}
               <br><span class="text-textcolor2 text-xs">Performance: {model.performance.toFixed(1)}</span>
@@ -120,7 +127,7 @@
 
       {#if customModels.length > 0}
         <Accordion name={m.customModels()}>
-          {#each customModels as model (model.id)}
+          {#each customModels as model, modelIndex (`${model.id}:${modelIndex}`)}
             <button class="hover:bg-selected px-4 py-2 text-base text-left rounded-lg transition-colors cursor-pointer" onclick={() => { changeModel(model.id); }}>{model.name || "Unnamed"}</button>
           {/each}
         </Accordion>
