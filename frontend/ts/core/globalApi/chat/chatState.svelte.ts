@@ -134,7 +134,7 @@ export async function createChatCopyName(
   existingChats?: Array<{ name?: string }>,
 ): Promise<string> {
   let name = (originalName || "Chat")
-    .replaceAll(/\(((Copy|Branch)( \d+)?)\)$/g, "")
+    .replaceAll(/(?:\s*\(((Copy|Branch)( \d+)?)\))+$/g, "")
     .trim();
   if (!name) name = "Chat";
   let copyIndex = 1;

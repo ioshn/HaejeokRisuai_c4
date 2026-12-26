@@ -1,7 +1,11 @@
 import { v4 } from "uuid";
 import * as m from "src/paraglide/messages";
 import { alertError, alertNormal } from "../../gui/alert";
-import { changeChatTo, downloadFile } from "../../core/globalApi.svelte";
+import {
+  changeChatTo,
+  createChatCopyName,
+  downloadFile,
+} from "../../core/globalApi.svelte";
 import {
   activeSelection,
   selectChat,
@@ -384,10 +388,10 @@ export async function duplicateChat(
   }
   if (!sourceChatId) return null;
 
-  const [sourceFields, sourceMessages, chatCount] = await Promise.all([
+  const [sourceFields, sourceMessages, existingChats] = await Promise.all([
     sql.chat.read(sourceChatId, ...CHAT_READ_KEYS),
     sql.message.list(sourceChatId, { mode: "full" }),
-    sql.chat.count(chaId),
+    sql.chat.list(chaId),
   ]);
 
   const sourcePosition =
@@ -396,13 +400,17 @@ export async function duplicateChat(
       : chatIndex;
   const requestedPosition =
     options.insertIndex ?? (options.selectNew ? 0 : sourcePosition + 1);
-  const insertPosition = Math.max(0, Math.min(requestedPosition, chatCount));
-
-  const created = await sql.chat.create(
-    chaId,
-    `${sourceFields.name || "Chat"} (Copy)`,
-    insertPosition,
+  const insertPosition = Math.max(
+    0,
+    Math.min(requestedPosition, existingChats.length),
   );
+
+  const copyName = await createChatCopyName(
+    sourceFields.name || "Chat",
+    "Copy",
+    existingChats,
+  );
+  const created = await sql.chat.create(chaId, copyName, insertPosition);
 
   const idMap = new Map<string, string>();
   const clonedMessages: Message[] = sourceMessages.map((msg) => {
