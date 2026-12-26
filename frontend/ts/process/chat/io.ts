@@ -48,6 +48,8 @@ const CHAT_READ_KEYS: [keyof ChatFields, ...(keyof ChatFields)[]] = [
   "onboardingDone",
   "btwSessions",
   "activeBtwSessionId",
+  "bindedBotPreset",
+  "modelBinding",
 ];
 
 interface ImportedChatPayload {
@@ -307,11 +309,19 @@ function buildDuplicatePatch(sourceFields: ChatFields) {
       : undefined,
     modules: safeStructuredClone(sourceFields.modules ?? []),
     bindedPersona: sourceFields.bindedPersona,
+    bindedBotPreset: sourceFields.bindedBotPreset,
+    modelBinding: sourceFields.modelBinding
+      ? safeStructuredClone(sourceFields.modelBinding)
+      : undefined,
     fmIndex: sourceFields.fmIndex,
     hypaV3Data: sourceFields.hypaV3Data
       ? safeStructuredClone(sourceFields.hypaV3Data)
       : undefined,
     folderId: sourceFields.folderId,
+    useLocallySetGlobalVariables: sourceFields.useLocallySetGlobalVariables,
+    GLGlobalVariables: sourceFields.GLGlobalVariables
+      ? safeStructuredClone(sourceFields.GLGlobalVariables)
+      : undefined,
   };
 }
 
@@ -321,31 +331,37 @@ function buildDuplicatePatch(sourceFields: ChatFields) {
 export async function duplicateChat(
   characterIndex: number,
   chatIndex: number,
-  options: { selectNew?: boolean } = {},
+  options: { selectNew?: boolean; characterId?: string; chatId?: string } = {},
 ): Promise<ChatFields | null> {
   const sql = await getSqlStorage();
-  const characterCount = await sql.character.count();
-  const characters = await sql.character.list({
-    offset: 0,
-    limit: characterCount,
-  });
-  const item = characters.find((_, index) => index === characterIndex);
-  if (!item) return null;
+  let chaId = options.characterId || activeSelection.chaId || undefined;
+  if (!chaId) {
+    const characterCount = await sql.character.count();
+    const characters = await sql.character.list({
+      offset: 0,
+      limit: characterCount,
+    });
+    chaId = characters.find((_, index) => index === characterIndex)?.chaId;
+  }
+  if (!chaId) return null;
 
-  const chatRefs = await sql.chat.list(item.chaId, {
-    offset: chatIndex,
-    limit: 1,
-  });
-  const sourceRef = chatRefs.find((_, index) => index === chatIndex);
-  if (!sourceRef) return null;
+  let sourceChatId = options.chatId;
+  if (!sourceChatId) {
+    const chatRefs = await sql.chat.list(chaId, {
+      offset: chatIndex,
+      limit: 1,
+    });
+    sourceChatId = chatRefs[0]?.id;
+  }
+  if (!sourceChatId) return null;
 
   const [sourceFields, sourceMessages] = await Promise.all([
-    sql.chat.read(sourceRef.id, ...CHAT_READ_KEYS),
-    sql.message.list(sourceRef.id, { mode: "full" }),
+    sql.chat.read(sourceChatId, ...CHAT_READ_KEYS),
+    sql.message.list(sourceChatId, { mode: "full" }),
   ]);
 
   const created = await sql.chat.create(
-    item.chaId,
+    chaId,
     `${sourceFields.name || "Chat"} (Copy)`,
   );
   await sql.chat.update(created.id, buildDuplicatePatch(sourceFields));
@@ -354,9 +370,9 @@ export async function duplicateChat(
     ...safeStructuredClone(msg),
     chatId: v4(),
   }));
-  await persistNewChatMessages(item.chaId, created.id, clonedMessages);
+  await persistNewChatMessages(chaId, created.id, clonedMessages);
 
-  if (activeSelection.chaId === item.chaId && options.selectNew) {
+  if (activeSelection.chaId === chaId && options.selectNew) {
     selectChat(created.id);
   }
 

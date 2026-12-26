@@ -250,6 +250,13 @@ export const advancedSettingsItems: SettingItem[] = [
     classes: "mt-4",
   },
   {
+    id: "adv.enableAiChatTitle",
+    type: "check",
+    labelKey: "aiChatTitle",
+    bindKey: "enableAiChatTitle",
+    classes: "mt-4",
+  },
+  {
     id: "adv.useExp",
     type: "check",
     labelKey: "useExperimental",

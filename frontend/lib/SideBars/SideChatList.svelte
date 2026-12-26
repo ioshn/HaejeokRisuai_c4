@@ -698,7 +698,12 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
     chatIdx: number,
   ): Promise<void> => {
     if (option === 0) {
-      await duplicateChat($selectedCharID, chatIdx, { selectNew: true });
+      await duplicateChat($selectedCharID, chatIdx, {
+        selectNew: true,
+        characterId: activeSelection.chaId ?? undefined,
+        chatId: chat.id,
+      });
+      chatsQuery.refresh();
       return;
     }
     if (option === 1) {
