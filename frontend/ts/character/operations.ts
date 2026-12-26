@@ -20,6 +20,7 @@ import {
 import { defaultSdDataFunc } from "../storage/presets/presetDefaults";
 import { chatTabsStore } from "../chat/chatTabs.svelte";
 import { moduleUpdate } from "../process/modules/modules";
+import { createChatCopyName } from "../core/globalApi/chat/chatState.svelte";
 import { selectSingleFile } from "../util/util";
 import {
   findCharacterIndexbyId,
@@ -301,7 +302,17 @@ export async function duplicateCharacter(
   if (!snapshot) return null;
 
   const cloned = safeStructuredClone(snapshot);
-  cloned.name = `${cloned.name} (Copy)`;
+  const sql = await getSqlStorage();
+  const totalCharacters = await sql.character.count();
+  const existingCharacters =
+    totalCharacters > 0
+      ? await sql.character.list({ offset: 0, limit: totalCharacters })
+      : [];
+  cloned.name = await createChatCopyName(
+    cloned.name || "Character",
+    "Copy",
+    existingCharacters,
+  );
   cloned.chaId = v4();
   for (const chat of cloned.chats) {
     chat.id = v4();
