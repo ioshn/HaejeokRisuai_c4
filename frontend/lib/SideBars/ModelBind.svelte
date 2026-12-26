@@ -15,6 +15,7 @@
     } from "@risuai/protocol/domain/database.ts";
     import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
     import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
+    import { trackSettingKeys } from "src/ts/storage/sql/storageEvents.svelte";
     import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
     import {
         bindButtonClass,
@@ -56,8 +57,18 @@
         },
     });
 
+    const customModelsKeys = ["customModels"] as const;
+    const customModelsQuery = createSqlQuery({
+        query: async () => {
+            trackSettingKeys(customModelsKeys);
+            const sql = await getSqlStorage();
+            return sql.setting.getMany(customModelsKeys);
+        },
+    });
+
     let currentChat = $derived(chatQuery.data);
     let activePreset = $derived(presetQuery.data);
+    let customModels = $derived(customModelsQuery.data?.customModels ?? []);
 
     let hasBinding = $derived(
         isChatModelBindingActive(currentChat?.modelBinding),
@@ -70,8 +81,11 @@
               ),
     );
 
-    const modelName = (id: string | undefined) =>
-        (id && (getModelInfo(id)?.shortName || id)) || m.none();
+    const modelName = (id: string | undefined) => {
+        if (!id) return m.none();
+        const info = getModelInfo(id, { customModels });
+        return info.shortName || info.fullName || id;
+    };
     const inherit = (id: string | undefined) =>
         `${m.bindingInherit()} (${modelName(id)})`;
     const slotClass = (value: string | undefined) =>

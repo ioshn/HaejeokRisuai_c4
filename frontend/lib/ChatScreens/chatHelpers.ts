@@ -46,7 +46,10 @@ export const CHAT_SETTINGS_KEYS = [
   "roundIcons",
   "streamingDisplayOptimizationMode",
   "stackedMessageCardLayout",
+  "customModels",
 ] as const;
+
+const EMPTY_CUSTOM_MODELS: SettingFields["customModels"] = [];
 
 /** Default values for settings not yet hydrated from SQL storage. */
 /** 아직 SQL 저장소에서 불러오지 않은 설정의 기본값. */
@@ -71,6 +74,7 @@ export const CHAT_SETTINGS_DEFAULTS = {
   guiHTML: "",
   roundIcons: false,
   stackedMessageCardLayout: true,
+  customModels: EMPTY_CUSTOM_MODELS,
 };
 
 /** Union of setting keys required by the chat message component. */
@@ -182,6 +186,8 @@ export const CHAT_READ_KEYS: [keyof ChatFields, ...(keyof ChatFields)[]] = [
   "scriptstate",
   "modules",
   "bindedPersona",
+  "bindedBotPreset",
+  "modelBinding",
   "fmIndex",
   "hypaV3Data",
   "folderId",

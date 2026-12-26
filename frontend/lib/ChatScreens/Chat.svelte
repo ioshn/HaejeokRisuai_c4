@@ -724,6 +724,7 @@
     {translated}
     {editTranslationMode}
     {translationEditControlDisabled}
+    customModels={appSettings.customModels}
     onRequestRetranslation={requestRetranslation}
     onSaveTranslationEdit={saveTranslationEdit}
     onLoadTranslationForEdit={loadTranslationForEdit}

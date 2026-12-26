@@ -233,6 +233,24 @@
   );
   let isFocusedPane = $derived(chatTabsStore.focusedGroupId === paneGroupId);
 
+  // A chat bound to a prompt preset activates that preset while focused,
+  // regardless of whether the desktop sidebar is mounted or collapsed.
+  let lastAppliedBoundPresetKey = "";
+  $effect(() => {
+    if (!isFocusedPane) return;
+    const chatId = currentChatSession?.id;
+    const presetId = currentChatSession?.bindedBotPreset;
+    if (!chatId || !presetId) return;
+    const key = `${chatId}:${presetId}`;
+    if (key === lastAppliedBoundPresetKey) return;
+    lastAppliedBoundPresetKey = key;
+    untrack(() => {
+      void import("src/ts/storage/presets/presetService").then(
+        ({ activatePresetWithPolicy }) => activatePresetWithPolicy(presetId),
+      );
+    });
+  });
+
   $effect(() => {
     if (selectedCharacterIndex < 0 && !paneTab) return;
     if (

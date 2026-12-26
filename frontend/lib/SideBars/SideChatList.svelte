@@ -8,7 +8,6 @@ import type { ChatFolder } from "@risuai/protocol/domain/database.ts";
 import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
   import { openModuleChatMenu, selectedCharID } from "src/ts/core/stores.svelte";
   import { newChatBindingDefaults } from "src/ts/chatBindings";
-  import { activatePresetWithPolicy } from "src/ts/storage/presets/presetService";
   import ModelBind from "./ModelBind.svelte";
   import PromptBind from "./PromptBind.svelte";
   import PersonaBind from "./PersonaBind.svelte";
@@ -88,17 +87,8 @@ import type { SqlChatListItem } from "@risuai/storage-core/sqlStorage";
       const chatId = activeSelection.chatId;
       if (!chatId) return null;
       const sql = await getSqlStorage();
-      return sql.chat.read(chatId, "id", "bindedPersona", "bindedBotPreset");
+      return sql.chat.read(chatId, "id", "bindedPersona");
     },
-  });
-  let lastAppliedBoundPresetChatId = "";
-  $effect(() => {
-    const chat = activeChatQuery.data;
-    if (!chat?.id || chat.id === lastAppliedBoundPresetChatId) return;
-    lastAppliedBoundPresetChatId = chat.id;
-    if (chat.bindedBotPreset) {
-      void activatePresetWithPolicy(chat.bindedBotPreset);
-    }
   });
   const activePersonaQuery = createSqlQuery({
     domains: ["persona"],

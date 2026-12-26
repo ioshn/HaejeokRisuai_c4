@@ -4,6 +4,7 @@
   import { capitalize } from "src/ts/util/util";
   import * as m from "src/paraglide/messages";
   import type { MessageGenerationInfo } from "@risuai/protocol/domain/database.ts";
+  import type { SettingFields } from "@risuai/protocol/domain/setting.ts";
   import { alertRequestData } from "../../ts/gui/alert";
 
   interface Props {
@@ -15,6 +16,7 @@
     translated: boolean;
     editTranslationMode: boolean;
     translationEditControlDisabled: boolean;
+    customModels?: SettingFields["customModels"];
     onRequestRetranslation: () => void;
     onSaveTranslationEdit: () => void | Promise<void>;
     onLoadTranslationForEdit: () => void | Promise<void>;
@@ -29,6 +31,7 @@
     translated,
     editTranslationMode,
     translationEditControlDisabled,
+    customModels = [],
     onRequestRetranslation,
     onSaveTranslationEdit,
     onLoadTranslationForEdit,
@@ -37,7 +40,8 @@
   let modelShortName = $derived(
     renderedGenerationInfo
       ? capitalize(
-          getModelInfo(renderedGenerationInfo.model ?? "").shortName ?? "",
+          getModelInfo(renderedGenerationInfo.model ?? "", { customModels })
+            .shortName ?? "",
         )
       : "",
   );
