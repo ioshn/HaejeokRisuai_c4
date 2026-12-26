@@ -21,6 +21,27 @@ export function emptyChatModelBinding(separateAux = false): ChatModelBinding {
   };
 }
 
+function hasActiveModelBinding(
+  binding: ChatModelBinding | undefined | null,
+): boolean {
+  if (!binding) return false;
+  if (binding.main || binding.sub) return true;
+  if (binding.separateAux) {
+    return CHAT_AUX_MODEL_TASKS.some((task) => Boolean(binding.aux?.[task]));
+  }
+  return false;
+}
+
+/**
+ * Checks whether a chat model binding has any configured slot.
+ * 채팅 모델 바인딩에 설정된 슬롯이 하나라도 있는지 확인함.
+ */
+export function isChatModelBindingActive(
+  binding: ChatModelBinding | undefined | null,
+): boolean {
+  return hasActiveModelBinding(binding);
+}
+
 /**
  * Model this chat binds for the given request mode, or undefined when the
  * slot is empty and the active preset's model should be used.

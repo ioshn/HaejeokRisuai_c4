@@ -32,6 +32,7 @@
     import { changeChatTo } from "src/ts/core/globalApi.svelte";
     import { pruneChatTargets } from "src/ts/chat/chatTabs.svelte";
     import { importChat, exportAllChats, duplicateChat } from "src/ts/process/chat/io";
+    import { newChatBindingDefaults } from "src/ts/chatBindings";
     import { getCharImage } from "src/ts/character/image";
 
     /** Group metadata is read in addition to the standard character fields. */
@@ -209,8 +210,13 @@
             selectedFolderFilter !== "all" && selectedFolderFilter !== "none"
                 ? selectedFolderFilter
                 : undefined;
-        if (chat.id && targetFolderId) {
-            await sql.chat.update(chat.id, { folderId: targetFolderId });
+        const bindingDefaults = await newChatBindingDefaults();
+        const initialPatch = {
+            ...bindingDefaults,
+            ...(targetFolderId ? { folderId: targetFolderId } : {}),
+        };
+        if (chat.id && Object.keys(initialPatch).length > 0) {
+            await sql.chat.update(chat.id, initialPatch);
         }
 
         if (groupChar?.type === "group" && groupChar.characters) {

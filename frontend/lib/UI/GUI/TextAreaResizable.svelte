@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
     import { trackSettingKeys } from "src/ts/storage/sql/storageEvents.svelte";
     import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
@@ -19,31 +19,84 @@
         ...(settingsQuery.data ?? {}),
     });
 
-    let textarea = $state<HTMLElement>()
-    let previousScrollHeight = 0;
+    let textarea = $state<HTMLTextAreaElement>();
     interface Props {
         value?: string;
         handleLongPress?: (event: MouseEvent) => void;
     }
 
-  let { value = $bindable(''), handleLongPress = () => {} }: Props = $props();
+    let { value = $bindable(''), handleLongPress = () => {} }: Props = $props();
 
-    function resize() {
-        if (!textarea) return;
-        textarea.style.height = '0px'; // Reset the textarea height
-        textarea.style.height = `calc(${textarea.scrollHeight}px + 1rem)`; // Set the new height
+    /**
+     * Finds the closest vertically scrollable ancestor so resizing does not shift viewport scroll.
+     * 높이 재계산 중 뷰포트 스크롤이 튀지 않도록 가장 가까운 세로 스크롤 컨테이너를 찾음.
+     */
+    function findScrollContainer(element: HTMLElement): HTMLElement | null {
+        let current = element.parentElement;
+        while (current) {
+            const overflowY = getComputedStyle(current).overflowY;
+            if (overflowY === "auto" || overflowY === "scroll") {
+                return current;
+            }
+            current = current.parentElement;
+        }
+        return null;
     }
 
-    function handleInput() {
+    /**
+     * Recalculates textarea height to fit its full content while preserving outer scroll position.
+     * 외부 스크롤 위치를 유지하면서 전체 내용에 맞게 텍스트영역 높이를 재계산함.
+     */
+    function resize() {
         if (!textarea) return;
-        if (textarea.scrollHeight !== previousScrollHeight) {
-            previousScrollHeight = textarea.scrollHeight;
-            resize();
+        const scrollContainer = findScrollContainer(textarea);
+        const savedScrollTop = scrollContainer?.scrollTop;
+        const savedWindowScrollY = window.scrollY;
+
+        textarea.style.height = "0px";
+        const targetHeight = `calc(${textarea.scrollHeight}px + 1rem)`;
+        textarea.style.height = targetHeight;
+
+        if (scrollContainer && savedScrollTop !== undefined) {
+            scrollContainer.scrollTop = savedScrollTop;
+        } else if (window.scrollY !== savedWindowScrollY) {
+            window.scrollTo(window.scrollX, savedWindowScrollY);
         }
     }
 
+    function handleInput() {
+        resize();
+    }
+
+    $effect(() => {
+        void value;
+        void settings.zoomsize;
+        void settings.lineHeight;
+        if (!textarea) return;
+        void tick().then(() => {
+            resize();
+        });
+    });
+
     onMount(() => {
         resize();
+        const rafId = requestAnimationFrame(() => resize());
+        let observer: ResizeObserver | null = null;
+        if (textarea && typeof ResizeObserver !== "undefined") {
+            let lastWidth = textarea.clientWidth;
+            observer = new ResizeObserver(() => {
+                if (!textarea) return;
+                if (textarea.clientWidth !== lastWidth) {
+                    lastWidth = textarea.clientWidth;
+                    resize();
+                }
+            });
+            observer.observe(textarea);
+        }
+        return () => {
+            cancelAnimationFrame(rafId);
+            observer?.disconnect();
+        };
     });
 </script>
   

@@ -1692,5 +1692,6 @@
   "toggleDefaultSavedButton": "Default toggles saved (change)",
   "toggleSetDefaultConfirm": "Use the current toggle values as the default for new chats?",
   "toggleDefaultOverwrite": "Overwrite with current toggles",
-  "toggleDefaultClear": "Clear the default"
+  "toggleDefaultClear": "Clear the default",
+  "stackedMessageCardLayout": "堆叠式消息卡片布局（全宽正文）"
 }

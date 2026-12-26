@@ -17,6 +17,8 @@ const MUTABLE_CHAT_UPDATE_KEYS: readonly (keyof ChatFields)[] = [
   "scriptstate",
   "modules",
   "bindedPersona",
+  "bindedBotPreset",
+  "modelBinding",
   "fmIndex",
   "hypaV3Data",
   "folderId",
