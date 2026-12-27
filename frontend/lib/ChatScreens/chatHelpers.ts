@@ -46,6 +46,7 @@ export const CHAT_SETTINGS_KEYS = [
   "roundIcons",
   "streamingDisplayOptimizationMode",
   "stackedMessageCardLayout",
+  "showMessageCardTopButtons",
   "customModels",
 ] as const;
 
@@ -74,6 +75,7 @@ export const CHAT_SETTINGS_DEFAULTS = {
   guiHTML: "",
   roundIcons: false,
   stackedMessageCardLayout: true,
+  showMessageCardTopButtons: false,
   customModels: EMPTY_CUSTOM_MODELS,
 };
 

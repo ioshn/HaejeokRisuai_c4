@@ -504,6 +504,8 @@ export interface DatabaseSettings extends PresetSettings {
   enableAiChatTitle?: boolean;
   /** Use stacked PocketRisu message card layout (icon/name header -> full-width body -> footer toolbar). */
   stackedMessageCardLayout?: boolean;
+  /** Show action icon buttons on the top-right header of message cards in addition to the bottom footer. */
+  showMessageCardTopButtons?: boolean;
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;

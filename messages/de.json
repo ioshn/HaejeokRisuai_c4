@@ -1652,6 +1652,7 @@
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
   "stackedMessageCardLayout": "Gestapeltes Nachrichten-Kartenlayout (volle Breite)",
+  "showMessageCardTopButtons": "Obere Aktionsleiste der Nachrichtenkarte anzeigen",
   "internalBackupIncludeAutoSettings": "Automatische Einstellungs-Speicherungen einschließen",
   "internalBackupNewer": "Neuer",
   "internalBackupOlder": "Älter",

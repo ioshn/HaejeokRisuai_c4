@@ -2659,6 +2659,7 @@
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
   "stackedMessageCardLayout": "Stacked message card layout (full-width body)",
+  "showMessageCardTopButtons": "Show message card top action buttons",
   "internalBackupIncludeAutoSettings": "Include setting auto-saves",
   "internalBackupNewer": "Newer",
   "internalBackupOlder": "Older",

@@ -960,7 +960,7 @@
               <span class="text-lg sm:text-xl text-textcolor truncate">{name}</span>
             {/if}
           </div>
-          {#if !hideButtons}
+          {#if !hideButtons && appSettings.showMessageCardTopButtons}
             <div class="ml-auto shrink-0">
               {@render iconButtons({ translateInMenu: false })}
             </div>
@@ -1018,7 +1018,7 @@
               <span>{name}</span>
             </div>
           {/if}
-          {#if !hideButtons}
+          {#if !hideButtons && appSettings.showMessageCardTopButtons}
             {@render iconButtons({ translateInMenu: false })}
           {/if}
         </div>

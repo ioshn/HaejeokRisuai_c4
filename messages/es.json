@@ -1651,6 +1651,7 @@
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
   "stackedMessageCardLayout": "Diseño de tarjeta de mensaje apilado (ancho completo)",
+  "showMessageCardTopButtons": "Mostrar barra de botones superior de la tarjeta de mensaje",
   "internalBackupIncludeAutoSettings": "Incluir autoguardados de ajustes",
   "internalBackupNewer": "Recientes",
   "internalBackupOlder": "Anteriores",

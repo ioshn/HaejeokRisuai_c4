@@ -62,7 +62,7 @@ const SETTING_KEYS = [
   "scrollNavButtonType", "sdCFG", "sdConfig", "sdProvider", "sdSteps", "selectedPersona", "sendWithEnter",
   "seperateModels", "seperateModelsForAxModels", "seperateParameters", "seperateParametersByModel", "seperateParametersEnabled", "settingsCloseButtonSize",
   "showChatTabs", "showDeprecatedTriggerV1", "showDeprecatedTriggerV2", "showFirstMessagePages", "showFolderName", "showMemoryLimit",
-  "showMenuChatList", "showMenuHypaMemoryModal", "showPromptComparison", "showSavingIcon", "showTranslationLoading", "showUnrecommended",
+  "showMenuChatList", "showMenuHypaMemoryModal", "showMessageCardTopButtons", "showPromptComparison", "showSavingIcon", "showTranslationLoading", "showUnrecommended",
   "sideBarSize", "sideMenuRerollButton", "simplifiedToolUse", "skipSavingAssetsOnWebSync", "stabilityKey", "stabilityModel",
   "stabllityStyle", "stackedMessageCardLayout", "statics", "streamGeminiThoughts", "streamingDisplayOptimizationMode", "strictJsonSchema", "subModel",
   "supaMemoryKey", "supaMemoryPrompt", "supaModelType", "swipe", "systemContentReplacement", "systemRoleReplacement",
