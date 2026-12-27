@@ -11,10 +11,16 @@
     import { getModelInfo } from 'src/ts/model/modellist';
     import { get } from 'svelte/store';
     import SettingRenderer from '../Setting/SettingRenderer.svelte';
+    import type { SettingFields } from "@risuai/protocol/domain/setting.ts";
     import { checkPersonaBinded } from 'src/ts/util/util';
 
-    const settingsKeys = ["customSidebarItems", "lastLoadedLoadoutName"] as const;
-    const settingsDefaults = { customSidebarItems: [], lastLoadedLoadoutName: "" };
+    const emptyCustomModels: SettingFields["customModels"] = [];
+    const settingsKeys = ["customSidebarItems", "lastLoadedLoadoutName", "customModels"] as const;
+    const settingsDefaults = {
+        customSidebarItems: [],
+        lastLoadedLoadoutName: "",
+        customModels: emptyCustomModels,
+    };
     const settingsQuery = createSqlQuery({
         query: async () => {
             trackSettingKeys(settingsKeys);
@@ -98,7 +104,7 @@
                     settingsOpen.set(true);
                 }
             }}>{
-                getModelInfo(activePresetFields?.aiModel ?? '').fullName || activePresetFields?.aiModel || m.none()
+                getModelInfo(activePresetFields?.aiModel ?? '', { customModels: settings.customModels }).fullName || activePresetFields?.aiModel || m.none()
             }</Button>
         {:else if item.type === 'preset'}
             <Button onclick={() => {

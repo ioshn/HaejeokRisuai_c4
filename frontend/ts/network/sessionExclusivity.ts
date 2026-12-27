@@ -11,7 +11,9 @@ export function deactivateCurrentSession(onShutdown?: () => void): void {
   sessionDeactivated = true;
   try {
     onShutdown?.();
-  } catch {}
+  } catch (error) {
+    console.warn("[sessionExclusivity] shutdown handler failed:", error);
+  }
 
   void Promise.all([import("../gui/alert"), import("src/paraglide/messages")])
     .then(([{ alertNormalWait }, m]) => alertNormalWait(m.activeTabChange()))

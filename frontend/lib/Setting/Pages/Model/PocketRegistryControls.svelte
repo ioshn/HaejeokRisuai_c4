@@ -23,13 +23,6 @@
     XIcon,
   } from "@lucide/svelte";
 
-  interface Props {
-    initialProviderId?: string;
-    openAddFormSignal?: number;
-  }
-
-  let { initialProviderId = "openai", openAddFormSignal = 0 }: Props = $props();
-
   let showAdvancedUrl = $state(false);
   let showAddProviderModel = $state(false);
   let customUrlInput = $state(getPocketRegistryBaseUrl());
@@ -43,17 +36,6 @@
   let flagStreaming = $state(true);
   let flagCompletionTokens = $state(false);
   let addFeedback = $state<string | null>(null);
-
-  let lastHandledSignal = $state(0);
-  $effect(() => {
-    if (openAddFormSignal > lastHandledSignal) {
-      lastHandledSignal = openAddFormSignal;
-      if (initialProviderId) {
-        selectedProviderId = initialProviderId;
-      }
-      showAddProviderModel = true;
-    }
-  });
 
   let availableProviders = $derived.by(() => {
     const list: PocketRegistryProviderMeta[] = [...pocketRegistryStore.providers];

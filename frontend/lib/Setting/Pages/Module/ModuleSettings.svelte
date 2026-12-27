@@ -22,6 +22,7 @@ import { exportModule, exportModuleLegacy, importModule, refreshModules } from "
     import { importMCPModule } from "src/ts/process/mcp/mcp";
     import { convertModuleToCharacter } from "src/ts/character/convert";
     import { checkCharOrder } from "src/ts/character/order";
+    import type { SettingFields } from "@risuai/protocol/domain/setting.ts";
     import { getModelInfo } from "src/ts/model/modellist";
     import { createModuleSortableController } from "./moduleSortable";
     import { buildModuleRootItems, filterModuleRootItems, type ModuleCatalogEntry } from "./moduleRootItems";
@@ -48,8 +49,9 @@ import { exportModule, exportModuleLegacy, importModule, refreshModules } from "
     let moduleSearch = $state('')
     let charConversionMode = $state(false)
     let openFolders = new SvelteSet<string>()
-    const appSettingsKeys = ["enableModuleSubModel"] as const;
-    const appSettingsDefaults = { enableModuleSubModel: false };
+    const emptyCustomModels: SettingFields["customModels"] = [];
+    const appSettingsKeys = ["enableModuleSubModel", "customModels"] as const;
+    const appSettingsDefaults = { enableModuleSubModel: false, customModels: emptyCustomModels };
     const settingsQuery = createSqlQuery({
         query: async () => {
             trackSettingKeys(appSettingsKeys);
@@ -604,7 +606,7 @@ import { exportModule, exportModuleLegacy, importModule, refreshModules } from "
         {#if appSettings.enableModuleSubModel && rmodule.subModel}
             <span class="text-xs px-2 py-0.5 rounded-md bg-selected/50 text-textcolor border border-darkborderc flex items-center gap-1">
                 <span class="text-textcolor2">{m.submodel()}:</span>
-                {getModelInfo(rmodule.subModel).fullName || rmodule.subModel}
+                {getModelInfo(rmodule.subModel, { customModels: appSettings.customModels }).fullName || rmodule.subModel}
             </span>
         {/if}
     </div>

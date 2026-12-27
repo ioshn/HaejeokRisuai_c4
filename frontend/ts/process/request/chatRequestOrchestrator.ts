@@ -183,10 +183,8 @@ async function readChatRequestConfig(sql: ISqlStorage) {
       "banCharacterset",
     ]),
     readActivePresetValues(sql, [
-      "fallbackModels",
       "seperateModelsForAxModels",
       "seperateModels",
-      "fallbackWhenBlankResponse",
       "aiModel",
       "subModel",
     ]),
@@ -200,34 +198,27 @@ type ChatRequestConfig = Awaited<ReturnType<typeof readChatRequestConfig>>;
 type ResolvedChatPreset = {
   seperateModelsForAxModels: boolean;
   seperateModels: PresetFields["seperateModels"] | undefined;
-  fallbackWhenBlankResponse: boolean;
   presetAiModel: string;
   presetSubModel: string;
-  fallBackModels: string[];
 };
 
 function resolveChatPresetConfig(
   preset: ChatRequestConfig["preset"],
-  model: ModelModeExtended,
+  _model: ModelModeExtended,
 ): ResolvedChatPreset {
   if (!preset) {
     return {
       seperateModelsForAxModels: false,
       seperateModels: undefined,
-      fallbackWhenBlankResponse: false,
       presetAiModel: "gemini-3-flash-preview",
       presetSubModel: "gemini-3-flash-preview",
-      fallBackModels: [],
     };
   }
-  const fallbackKey = model === "submodel" ? "otherAx" : model;
   return {
     seperateModelsForAxModels: preset.seperateModelsForAxModels,
     seperateModels: preset.seperateModels,
-    fallbackWhenBlankResponse: preset.fallbackWhenBlankResponse,
     presetAiModel: preset.aiModel,
     presetSubModel: preset.subModel,
-    fallBackModels: safeStructuredClone(preset.fallbackModels[fallbackKey]),
   };
 }
 

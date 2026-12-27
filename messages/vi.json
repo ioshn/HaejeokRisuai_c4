@@ -1651,5 +1651,8 @@
   "toggleSetDefaultConfirm": "Use the current toggle values as the default for new chats?",
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
-  "stackedMessageCardLayout": "Bố cục thẻ tin nhắn xếp chồng (toàn chiều rộng)"
+  "stackedMessageCardLayout": "Bố cục thẻ tin nhắn xếp chồng (toàn chiều rộng)",
+  "internalBackupIncludeAutoSettings": "Bao gồm tự động lưu cài đặt",
+  "internalBackupNewer": "Mới hơn",
+  "internalBackupOlder": "Cũ hơn"
 }

@@ -1760,5 +1760,8 @@
   "toggleSetDefaultConfirm": "Use the current toggle values as the default for new chats?",
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
-  "stackedMessageCardLayout": "堆疊式訊息卡片版面（全寬正文）"
+  "stackedMessageCardLayout": "堆疊式訊息卡片版面（全寬正文）",
+  "internalBackupIncludeAutoSettings": "包含設定自動儲存",
+  "internalBackupNewer": "較新",
+  "internalBackupOlder": "較舊"
 }

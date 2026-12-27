@@ -417,7 +417,7 @@
               </div>
             </button>
 
-            {#each hordeModels as hm (hm.name)}
+            {#each hordeModels as hm, hmIndex (`${hm.name}:${hmIndex}`)}
               <button 
                 class="w-full p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 {value === 'horde:::' + hm.name ? 'border-selected bg-selected/20 ring-1 ring-selected/70 shadow-xs' : 'border-darkborderc/60 bg-darkbg/30 hover:bg-darkbutton hover:border-textcolor/30'}"
                 onclick={() => { selectModel('horde:::' + hm.name); }}

@@ -1,8 +1,10 @@
+import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
 import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
 import { v4 } from "uuid";
 import { getImageType } from "src/ts/media";
 
 import { getModelInfo, LLMFlags, LLMFormat } from "src/ts/model/modellist";
+import { resolveChatBoundModel } from "src/ts/process/request/chatModelBinding";
 import { asBuffer } from "../../util/util";
 import {
   clearInlayCache,
@@ -426,9 +428,20 @@ export async function supportsInlayImage(): Promise<boolean> {
     const first = await sql.preset.list({ offset: 0, limit: 1 });
     targetId = first[0]?.id ?? null;
   }
-  if (!targetId) return false;
-  const preset = await sql.preset.read(targetId, "aiModel");
-  return getModelInfo(preset.aiModel).flags.includes(LLMFlags.hasImageInput);
+  const chatId = activeSelection.chatId;
+  const [preset, customModels, chat] = await Promise.all([
+    targetId ? sql.preset.read(targetId, "aiModel") : Promise.resolve(null),
+    sql.setting.get("customModels"),
+    chatId
+      ? sql.chat.read(chatId, "modelBinding").catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const effectiveModelId =
+    resolveChatBoundModel(chat, "model") || preset?.aiModel;
+  if (!effectiveModelId) return false;
+  return getModelInfo(effectiveModelId, {
+    customModels: customModels ?? [],
+  }).flags.includes(LLMFlags.hasImageInput);
 }
 
 export async function reencodeImage(img: Uint8Array) {

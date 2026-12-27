@@ -47,14 +47,12 @@ import { defaultAutoSuggestPrompt } from "@risuai/protocol/domain/defaultPrompts
         "showUnrecommended",
         "OAIPrediction",
         "auxModelUnderModelSettings",
-        "doNotChangeFallbackModels",
     ] as const;
     type PromptSettingKey = (typeof promptSettingKeys)[number];
     const defaultPromptSettings: Pick<SettingFields, PromptSettingKey> = {
         showUnrecommended: false,
         OAIPrediction: "",
         auxModelUnderModelSettings: false,
-        doNotChangeFallbackModels: false,
     };
     const ALL_PRESET_READ_KEYS: [keyof PresetFields, ...(keyof PresetFields)[]] = [
         "id",

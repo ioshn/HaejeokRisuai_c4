@@ -2658,5 +2658,8 @@
   "toggleSetDefaultConfirm": "Use the current toggle values as the default for new chats?",
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
-  "stackedMessageCardLayout": "Stacked message card layout (full-width body)"
+  "stackedMessageCardLayout": "Stacked message card layout (full-width body)",
+  "internalBackupIncludeAutoSettings": "Include setting auto-saves",
+  "internalBackupNewer": "Newer",
+  "internalBackupOlder": "Older"
 }

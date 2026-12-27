@@ -184,9 +184,14 @@
     const pendingPresetKeys = new SvelteSet<keyof PresetUpdate>();
 
     $effect(() => {
-        if (presetInitialized) return;
         const data = activePresetQuery.data;
         if (!data) return;
+        if (presetInitialized && data.id === activePresetMeta.id) return;
+        if (presetSaveTimer) {
+            clearTimeout(presetSaveTimer);
+            presetSaveTimer = null;
+        }
+        pendingPresetKeys.clear();
         const normalized = normalizePresetSettings(data.settings);
         activePreset = normalized;
         activePresetMeta = { id: data.id, name: data.name, image: data.image };

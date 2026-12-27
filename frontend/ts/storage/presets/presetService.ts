@@ -175,13 +175,12 @@ export async function getPresetApplyPolicy(): Promise<PresetApplyPolicy> {
   const settings = await sql.setting.getMany([
     "doNotChangeMainAndSubModels",
     "doNotChangeSeperateModels",
-    "doNotChangeFallbackModels",
     "disableSeperateParameterChangeOnPresetChange",
   ]);
   return {
     doNotChangeMainAndSubModels: settings.doNotChangeMainAndSubModels ?? true,
     doNotChangeSeperateModels: settings.doNotChangeSeperateModels ?? true,
-    doNotChangeFallbackModels: settings.doNotChangeFallbackModels ?? true,
+    doNotChangeFallbackModels: false,
     disableSeperateParameterChangeOnPresetChange:
       settings.disableSeperateParameterChangeOnPresetChange ?? true,
   };
@@ -200,7 +199,6 @@ export async function activatePresetWithPolicy(
     currentActive &&
     (policy.doNotChangeMainAndSubModels ||
       policy.doNotChangeSeperateModels ||
-      policy.doNotChangeFallbackModels ||
       policy.disableSeperateParameterChangeOnPresetChange)
   ) {
     const [previousPreset, nextPreset] = await Promise.all([
@@ -222,10 +220,6 @@ export async function activatePresetWithPolicy(
           getSeparateModelSettings(createPresetSettings(previousPreset)),
         ),
       );
-    }
-    if (policy.doNotChangeFallbackModels) {
-      patch.fallbackModels = safeStructuredClone(previousPreset.fallbackModels);
-      patch.fallbackWhenBlankResponse = previousPreset.fallbackWhenBlankResponse;
     }
     if (policy.disableSeperateParameterChangeOnPresetChange) {
       patch.seperateParameters = safeStructuredClone(
