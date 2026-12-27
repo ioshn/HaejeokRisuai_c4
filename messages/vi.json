@@ -1652,6 +1652,7 @@
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
   "stackedMessageCardLayout": "Bố cục thẻ tin nhắn xếp chồng (toàn chiều rộng)",
+  "showMessageCardTopButtons": "Hiển thị thanh nút phía trên thẻ tin nhắn",
   "internalBackupIncludeAutoSettings": "Bao gồm tự động lưu cài đặt",
   "internalBackupNewer": "Mới hơn",
   "internalBackupOlder": "Cũ hơn",

@@ -1694,6 +1694,7 @@
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
   "stackedMessageCardLayout": "堆叠式消息卡片布局（全宽正文）",
+  "showMessageCardTopButtons": "显示消息卡片顶部操作按钮栏",
   "internalBackupIncludeAutoSettings": "包含设置自动保存",
   "internalBackupNewer": "较新",
   "internalBackupOlder": "较旧",
