@@ -1,17 +1,18 @@
 <script lang="ts">
-    import type { SettingItem, SettingContext, SettingsState, SettingKey } from 'src/ts/setting/types';
+    import type { SettingItem, SettingContext, SettingsState } from 'src/ts/setting/types';
     import type { LLMModel } from 'src/ts/model/types';
     import type { PresetFields } from "@risuai/protocol/domain/preset.ts";
     import { createPresetSettings, PRESET_SETTING_KEYS } from "@risuai/protocol/domain/presetSchema.ts";
-    import { parseKnownSettingKeys } from "@risuai/drivers/common/settingKeys";
     import { createSqlQuery } from "src/ts/storage/sql/sqlQuery.svelte";
-    import { trackSettingKeys } from "src/ts/storage/sql/storageEvents.svelte";
     import { getSqlStorage } from "src/ts/storage/sql/sqlStorageFactory";
     import { isPresetStoreSettingKey } from "src/ts/storage/sql/sqlDeferredSettings";
     import { getModelInfo } from 'src/ts/model/modellist';
     import { settingRegistry } from 'src/ts/setting/settingRegistry';
     import { checkCondition } from 'src/ts/setting/utils';
-    import { SETTING_CONTEXT_KEYS } from "src/ts/setting/searchIndex";
+    import {
+        persistDbStateChanges,
+        persistPresetFieldChanges,
+    } from "./settingRendererSync";
 
     interface Props {
         items: SettingItem[];
@@ -23,46 +24,13 @@
 
     let { items, modelInfo, subModelInfo }: Props = $props();
 
-    /**
-     * Collects the root setting keys actually required by `items` (bindings, nested
-     * accordions, and shared condition keys), excluding preset-owned keys.
-     * `items`에서 실제로 필요한 루트 설정 키(바인딩, 중첩 아코디언, 공용 조건 키)를
-     * 수집하며 프리셋 소유 키는 제외함.
-     *
-     * @param list - Setting items rendered by this view. 이 뷰가 렌더링하는 설정 항목 목록.
-     * @returns Deduplicated root setting keys to fetch and track. 조회 및 추적할 중복 제거된 루트 설정 키 목록.
-     */
-    function collectRequiredSettingKeys(list: readonly SettingItem[]): SettingKey[] {
-        const rawKeys = new Set<string>(SETTING_CONTEXT_KEYS);
-        const walk = (entries: readonly SettingItem[]) => {
-            for (const item of entries) {
-                if (item.bindKey && !isPresetStoreSettingKey(item.bindKey)) {
-                    rawKeys.add(item.bindKey);
-                }
-                if (item.bindPath) {
-                    const root = item.bindPath.split(".")[0];
-                    if (root && !isPresetStoreSettingKey(root)) {
-                        rawKeys.add(root);
-                    }
-                }
-                if (item.options?.children) {
-                    walk(item.options.children);
-                }
-            }
-        };
-        walk(list);
-        return parseKnownSettingKeys([...rawKeys]);
-    }
-
-    let requiredSettingKeys = $derived(collectRequiredSettingKeys(items));
-
     const settingsQuery = createSqlQuery<Partial<SettingsState>>({
+        domains: ["setting"],
         query: async () => {
-            const keys = requiredSettingKeys;
-            trackSettingKeys(keys);
-            if (keys.length === 0) return {};
             const sql = await getSqlStorage();
-            return sql.setting.getMany(keys);
+            const keys = await sql.setting.keys();
+            const values = keys.length > 0 ? await sql.setting.getMany(keys) : {};
+            return { ...createPresetSettings(), ...values };
         },
     });
     const ALL_PRESET_READ_KEYS: [keyof PresetFields, ...(keyof PresetFields)[]] = [
@@ -100,10 +68,10 @@
         },
     });
 
-    // `dbState` is hydrated directly from the focused `settingsQuery` and replaced
-    // wholesale when tracked setting keys update in SQL storage.
-    // `dbState`는 필요한 키만 읽는 `settingsQuery`로 채워지며 SQL 저장소 변경 시 전체 교체됨.
-    let dbState = $state.raw<Partial<SettingsState>>({});
+    // `dbState` is only ever replaced wholesale (never mutated in place), so
+    // raw state is enough here. $dbState는 전체 교체만으로 사용하므로 raw면 충분함.
+    let dbState = $state.raw<Partial<SettingsState>>(createPresetSettings());
+    let previousDbState: Partial<SettingsState> | null = null;
     let lastSettingsSnapshot = "";
 
     $effect(() => {
@@ -113,15 +81,33 @@
         if (serialized === lastSettingsSnapshot) return;
         const plainIncoming = $state.snapshot(incoming);
         dbState = structuredClone(plainIncoming);
+        previousDbState = structuredClone(plainIncoming);
         lastSettingsSnapshot = serialized;
     });
 
-    let presetState = $state.raw<PresetFields>({
+    $effect(() => {
+        if (!settingsQuery.data) return;
+        // Unwrap any reactive proxies before cloning so structuredClone never
+        // fails with DataCloneError on Svelte 5 state proxies.
+        // Svelte 5 상태 프록시에서 structuredClone이 DataCloneError로 실패하지
+        // 않도록 클론 전에 반응형 프록시를 벗김.
+        const snapshot = structuredClone($state.snapshot(dbState));
+        if (previousDbState === null) {
+            previousDbState = snapshot;
+            return;
+        }
+        const previous = previousDbState;
+        previousDbState = snapshot;
+        void persistDbStateChanges(snapshot, previous);
+    });
+
+    let presetState = $state<PresetFields>({
         ...createPresetSettings(),
         id: "",
         position: 0,
         name: "",
     });
+    let previousPresetState: PresetFields | null = null;
     let lastPresetSnapshot = "";
 
     $effect(() => {
@@ -137,12 +123,35 @@
         if (serialized === lastPresetSnapshot) return;
         const plainNext = $state.snapshot(next);
         presetState = structuredClone(plainNext);
+        previousPresetState = structuredClone(plainNext);
         lastPresetSnapshot = serialized;
     });
 
+    $effect(() => {
+        if (!presetQuery.data) return;
+        const snapshot = structuredClone($state.snapshot(presetState));
+        if (previousPresetState === null) {
+            previousPresetState = snapshot;
+            return;
+        }
+        const previous = previousPresetState;
+        previousPresetState = snapshot;
+        void persistPresetFieldChanges(snapshot, previous, ALL_PRESET_READ_KEYS);
+    });
+
     // Derive modelInfo if not provided
-    let effectiveModelInfo = $derived(modelInfo ?? getModelInfo(presetState.aiModel));
-    let effectiveSubModelInfo = $derived(subModelInfo ?? getModelInfo(presetState.subModel));
+    let effectiveModelInfo = $derived(
+        modelInfo ??
+            getModelInfo(presetState.aiModel, {
+                customModels: dbState.customModels,
+            }),
+    );
+    let effectiveSubModelInfo = $derived(
+        subModelInfo ??
+            getModelInfo(presetState.subModel, {
+                customModels: dbState.customModels,
+            }),
+    );
 
     // Build context for condition checks
     let ctx: SettingContext = $derived({
@@ -151,17 +160,48 @@
         modelInfo: effectiveModelInfo,
         subModelInfo: effectiveSubModelInfo,
     });
+
+    let queryError = $derived(settingsQuery.error ?? presetQuery.error);
+
+    /**
+     * Retries any initial settings or preset SQL query that failed.
+     * 실패한 초기 설정 또는 프리셋 SQL 쿼리를 다시 시도함.
+     */
+    function retryLoadSettings(): void {
+        if (settingsQuery.error) settingsQuery.refresh();
+        if (presetQuery.error) presetQuery.refresh();
+    }
 </script>
 
-{#each items as item (item.id)}
-    {#if checkCondition(item, ctx)}
-        {@const Component = settingRegistry[item.type]}
-        {#if Component}
-            <div class="contents" data-setting-id={item.id}>
-                <Component {item} {ctx} />
-            </div>
-        {:else}
-            <div class="text-draculared text-xs mt-2">Unknown setting type: {item.type}</div>
+{#if settingsQuery.data && presetQuery.data}
+    {#each items as item (item.id)}
+        {#if checkCondition(item, ctx)}
+            {@const Component = settingRegistry[item.type]}
+            {#if Component}
+                <div class="contents" data-setting-id={item.id}>
+                    {#key item.bindKey && isPresetStoreSettingKey(item.bindKey) ? ctx.preset.id : item.id}
+                        <Component {item} {ctx} />
+                    {/key}
+                </div>
+            {:else}
+                <div class="text-draculared text-xs mt-2">Unknown setting type: {item.type}</div>
+            {/if}
         {/if}
-    {/if}
-{/each}
+    {/each}
+{:else if queryError}
+    <div
+        class="mt-2 flex flex-col gap-2 rounded-md border border-draculared/40 bg-darkbg p-3 text-sm"
+        role="alert"
+    >
+        <p class="text-draculared">
+            {queryError.message || "Failed to load settings."}
+        </p>
+        <button
+            type="button"
+            class="self-start rounded-md border border-darkborderc px-3 py-1 text-xs text-textcolor hover:border-selected"
+            onclick={retryLoadSettings}
+        >
+            Retry
+        </button>
+    </div>
+{/if}

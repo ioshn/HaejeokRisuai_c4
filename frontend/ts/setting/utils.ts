@@ -144,19 +144,6 @@ function findObjectSettingKey(candidate: string): SettingKey | undefined {
 
 
 /**
- * Reads a root setting value through the typed key overloads.
- * 타입 지정 키 오버로드를 통해 루트 설정 값을 읽음.
- */
-function getSetting(
-  key: SettingKey,
-  ctx: SettingContext,
-): RootSettingValue | undefined {
-  const presetKey = PRESET_STORE_SETTING_KEYS.find((k) => k === key);
-  if (presetKey !== undefined) return ctx.preset[presetKey];
-  return ctx.db[key];
-}
-
-/**
  * Reads a root setting value from an untrusted key string by walking the object.
  * 신뢰할 수 없는 키 문자열로 객체를 순회하며 루트 설정 값을 읽음.
  */
@@ -172,22 +159,18 @@ function readSettingValue(key: string, ctx: SettingContext): unknown {
  *
  * @param key - Root setting key to write. 저장할 루트 설정 키.
  * @param value - Value to persist. 저장할 값.
+ * @param presetId - Preset shown during editing. 편집 시 표시된 프리셋 ID.
  */
 async function setSetting<K extends SettingKey>(
   key: K,
   value: SettingFields[K],
+  presetId: string,
 ): Promise<void> {
   if (isPresetStoreSettingKey(key)) {
     const sql = await getSqlStorage();
-    const active = await sql.preset.active.get();
-    let targetId = active?.id ?? null;
-    if (!targetId) {
-      const first = await sql.preset.list({ offset: 0, limit: 1 });
-      targetId = first[0]?.id ?? null;
-    }
-    if (targetId) {
+    if (presetId) {
       const patch: PresetUpdate = { [key]: value };
-      await sql.preset.update(targetId, patch);
+      await sql.preset.update(presetId, patch);
     }
     return;
   }
@@ -230,11 +213,11 @@ export function getSettingValue(item: SettingItem, ctx: SettingContext): unknown
  * 중첩 객체를 거쳐 하나 이상의 값을 기록하며, 없는 중간 객체를 생성한 후 변경된
  * 루트 객체를 저장함.
  */
-function writeBindPathValue(
+async function writeBindPathValue(
   bindPath: string,
   newValue: RootSettingValue,
   ctx: SettingContext,
-): void {
+): Promise<void> {
   const parts = bindPath.split(".");
   const root = parts.shift();
   const leaf = parts.pop();
@@ -254,24 +237,60 @@ function writeBindPathValue(
     }
   }
   obj[leaf] = parseJsonValue(newValue) ?? null;
-  void setSetting(rootKey, state);
+  await setSetting(rootKey, state, ctx.preset.id);
 }
 
-export function setSettingValue(
+const customWrites = new Map<SettingKey, Promise<void>>();
+
+async function saveCustomSetting(
+  key: SettingKey,
+  apply: NonNullable<SettingItem["setValue"]>,
+  value: RootSettingValue,
+  ctx: SettingContext,
+) {
+  const run = async () => {
+    const sql = await getSqlStorage();
+    const stored = await sql.setting.get(key);
+    const draft: SettingContext = { ...ctx, db: { ...ctx.db, [key]: stored } };
+    apply(draft, value);
+    const current = draft.db[key];
+    if (current !== undefined) await setSetting(key, current, ctx.preset.id);
+  };
+  const previous = customWrites.get(key) ?? Promise.resolve();
+  const write = previous.then(run, run);
+  customWrites.set(key, write);
+  try {
+    await write;
+  } finally {
+    if (customWrites.get(key) === write) customWrites.delete(key);
+  }
+}
+
+/**
+ * Persists a setting change to SQL storage and runs the item's `onChange`
+ * callback only after persistence completes so side-effect readers never
+ * observe stale cached values.
+ * 설정 변경을 SQL 저장소에 저장하고, 부수 효과 읽기가 오래된 캐시 값을
+ * 읽지 않도록 저장이 완료된 뒤에만 항목의 `onChange` 콜백을 실행함.
+ *
+ * @param item - Setting item metadata. 설정 항목 메타데이터.
+ * @param newValue - New value to persist. 저장할 새 값.
+ * @param ctx - Active setting context. 활성 설정 컨텍스트.
+ * @returns Promise resolving after persistence and `onChange` invocation. 저장 및 `onChange` 호출 후 완료되는 Promise.
+ */
+export async function setSettingValue(
   item: SettingItem,
   newValue: RootSettingValue,
   ctx: SettingContext,
-): void {
-  if (item.setValue) {
+): Promise<void> {
+  if (item.setValue && item.bindKey) {
+    await saveCustomSetting(item.bindKey, item.setValue, newValue, ctx);
+  } else if (item.setValue) {
     item.setValue(ctx, newValue);
-    if (item.bindKey) {
-      const current = getSetting(item.bindKey, ctx);
-      if (current !== undefined) void setSetting(item.bindKey, current);
-    }
   } else if (item.bindPath) {
-    writeBindPathValue(item.bindPath, newValue, ctx);
+    await writeBindPathValue(item.bindPath, newValue, ctx);
   } else if (item.bindKey) {
-    void setSetting(item.bindKey, newValue);
+    await setSetting(item.bindKey, newValue, ctx.preset.id);
   }
 
   if (item.onChange) item.onChange(newValue, ctx);
