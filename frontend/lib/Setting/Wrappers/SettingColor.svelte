@@ -26,7 +26,7 @@
      */
     function setLocalValue(value: string | undefined): void {
         untrack(() => {
-            if (typeof value === 'string' && value !== getSettingValue(item, ctx)) {
+            if (typeof value === 'string' && value !== getLocalValue()) {
                 setSettingValue(item, value, ctx);
             }
         });

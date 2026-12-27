@@ -151,17 +151,28 @@
         modelInfo: effectiveModelInfo,
         subModelInfo: effectiveSubModelInfo,
     });
+
+    // Gate rendering until both SQL queries have resolved their first snapshot
+    // so controls never mount against empty `{}` state and write default
+    // values (`false`, `0`, `""`, first select option) back to the database.
+    // 두 SQL 쿼리가 최초 스냅샷을 불러온 뒤에만 컨트롤을 마운트해,
+    // 빈 `{}` 상태에서 기본값(`false`, `0`, `""`, 첫 옵션)이 DB에 덮어쓰이는 것을 방지함.
+    let hydrated = $derived(
+        settingsQuery.data !== undefined && presetQuery.data !== undefined,
+    );
 </script>
 
-{#each items as item (item.id)}
-    {#if checkCondition(item, ctx)}
-        {@const Component = settingRegistry[item.type]}
-        {#if Component}
-            <div class="contents" data-setting-id={item.id}>
-                <Component {item} {ctx} />
-            </div>
-        {:else}
-            <div class="text-draculared text-xs mt-2">Unknown setting type: {item.type}</div>
+{#if hydrated}
+    {#each items as item (item.id)}
+        {#if checkCondition(item, ctx)}
+            {@const Component = settingRegistry[item.type]}
+            {#if Component}
+                <div class="contents" data-setting-id={item.id}>
+                    <Component {item} {ctx} />
+                </div>
+            {:else}
+                <div class="text-draculared text-xs mt-2">Unknown setting type: {item.type}</div>
+            {/if}
         {/if}
-    {/if}
-{/each}
+    {/each}
+{/if}

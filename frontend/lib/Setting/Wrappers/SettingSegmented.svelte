@@ -46,7 +46,7 @@
      */
     function setLocalValue(value: string | number): void {
         untrack(() => {
-            if (value !== getSettingValue(item, ctx)) {
+            if (value !== getLocalValue()) {
                 setSettingValue(item, value, ctx);
             }
         });

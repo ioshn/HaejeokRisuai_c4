@@ -17,18 +17,18 @@
      * Reads the current boolean setting value for the checkbox binding.
      * 체크박스 바인딩을 위한 현재 불리언 설정 값을 읽음.
      */
-    function getLocalValue(): boolean | undefined {
+    function getLocalValue(): boolean {
         const value = getSettingValue(item, ctx);
-        return typeof value === 'boolean' ? value : undefined;
+        return typeof value === 'boolean' ? value : false;
     }
 
     /**
      * Persists a changed boolean value back to the setting store.
      * 변경된 불리언 값을 설정 스토어에 저장함.
      */
-    function setLocalValue(value: boolean | undefined): void {
+    function setLocalValue(value: boolean): void {
         untrack(() => {
-            if (value !== getSettingValue(item, ctx)) {
+            if (value !== getLocalValue()) {
                 setSettingValue(item, value, ctx);
             }
         });
