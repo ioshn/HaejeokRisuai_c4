@@ -372,12 +372,13 @@ export const allBasicParameterItems: SettingItem[] = [
   seedSetting,
 
   // Model-specific sampling parameters (in user-specified order)
+  // Note: Per-role reasoning effort (main/sub) in BotSettingsParametersSection
+  // overrides preset-level reasoning_effort / adaptiveThinkingEffort /
+  // deepseekReasoningEffort, so those redundant segmented controls are omitted.
   ...pickItemsByIds(modelSpecificParameterItems, [
     "params.thinkingType",
     "params.deepseekThinkingType",
     "params.thinkingTokens",
-    "params.adaptiveThinkingEffort",
-    "params.deepseekReasoningEffort",
   ]),
   ...samplingParameterItems, // temperature
   ...pickItemsByIds(modelSpecificParameterItems, [
@@ -385,7 +386,6 @@ export const allBasicParameterItems: SettingItem[] = [
     "params.minP",
     "params.topA",
     "params.repetitionPenalty",
-    "params.reasoningEffort",
     "params.verbosity",
   ]),
   ...pickItemsByIds(penaltyParameterItems, [

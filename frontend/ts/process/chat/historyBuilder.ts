@@ -5,6 +5,7 @@ import type {
 import type { ChatFields } from "@risuai/protocol/domain/chat.ts";
 import { PRESET_SETTING_KEYS, createPresetSettings, type PresetSettings } from "@risuai/protocol/domain/presetSchema.ts";
 import type { PresetFields } from "@risuai/protocol/domain/preset.ts";
+import type { SettingFields } from "@risuai/protocol/domain/setting.ts";
 import type { character } from "@risuai/protocol/domain/legacy/character.ts";
 import type { ChatExecutionTarget } from "src/ts/process/request/requestContracts";
 import { activeSelection } from "src/ts/storage/sql/activeSelection.svelte";
@@ -17,6 +18,7 @@ import {
 import { ChatTokenizer } from "../../tokenizer/tokenizer";
 import { getUserName } from "../../util/util";
 import { getModelInfo, LLMFlags } from "../../model/modellist";
+import { resolveChatBoundModel } from "../request/chatModelBinding";
 import { readImage } from "../../core/globalApi.svelte";
 import { v4 } from "uuid";
 import { exampleMessage } from "./exampleMessages";
@@ -181,10 +183,11 @@ async function resolveInlayAsset(
 async function resolveInlays(
   content: string,
   inlays: string[],
-  activePreset: PresetSettings,
+  effectiveModelId: string,
+  customModels: SettingFields["customModels"],
 ) {
   const multimodals: MultiModal[] = [];
-  const modelInfo = getModelInfo(activePreset.aiModel);
+  const modelInfo = getModelInfo(effectiveModelId, { customModels });
   const supportsImage = modelInfo.flags.includes(LLMFlags.hasImageInput);
   let result = content;
   for (const inlay of inlays) {
@@ -335,6 +338,8 @@ interface HistoryPayloadInput {
   nowChatroom: character | groupChat;
   chatTarget: ChatExecutionTarget;
   activePreset: PresetSettings;
+  effectiveModelId: string;
+  customModels: SettingFields["customModels"];
   generation?: ChatGenerationOverrides;
   scriptContext?: ScriptExecutionContext;
 }
@@ -361,7 +366,8 @@ async function resolveHistoryMessagePayload(input: HistoryPayloadInput) {
   const resolved = await resolveInlays(
     extracted.content,
     extracted.inlays,
-    input.activePreset,
+    input.effectiveModelId,
+    input.customModels,
   );
   const content = await resolveAssetPrompts({
     content: resolved.content,
@@ -531,6 +537,8 @@ interface AppendHistoryInput {
   messages: Message[];
   currentTokens: number;
   activePreset: PresetSettings;
+  effectiveModelId: string;
+  customModels: SettingFields["customModels"];
   scriptContext?: ScriptExecutionContext;
 }
 
@@ -549,6 +557,8 @@ async function appendHistoryMessages(input: AppendHistoryInput) {
         findCharacter: options.findCharacter,
         chatTarget: options.chatTarget,
         activePreset: input.activePreset,
+        effectiveModelId: input.effectiveModelId,
+        customModels: input.customModels,
         generation: options.generation,
         scriptContext: input.scriptContext,
       }),
@@ -600,11 +610,23 @@ export async function buildChatHistory(options: BuildChatHistoryOptions) {
     "image",
     ...PRESET_SETTING_KEYS,
   ];
-  const activePreset = activePresetId
-    ? createPresetSettings(
-        await sql.preset.read(activePresetId, ...ALL_PRESET_READ_KEYS),
-      )
-    : createPresetSettings();
+  const [activePreset, customModels, chatModelBinding] = await Promise.all([
+    activePresetId
+      ? sql.preset
+          .read(activePresetId, ...ALL_PRESET_READ_KEYS)
+          .then((row) => createPresetSettings(row))
+      : Promise.resolve(createPresetSettings()),
+    sql.setting.get("customModels").then((models) => models ?? []),
+    currentChat.modelBinding !== undefined
+      ? Promise.resolve(currentChat.modelBinding)
+      : sql.chat
+          .read(currentChat.id, "modelBinding")
+          .then((row) => row.modelBinding)
+          .catch(() => undefined),
+  ]);
+  const effectiveModelId =
+    resolveChatBoundModel({ modelBinding: chatModelBinding }, "model") ||
+    activePreset.aiModel;
   const scriptContext = options.generation?.suppressTriggers
     ? undefined
     : await prepareScriptExecutionContext(
@@ -632,6 +654,8 @@ export async function buildChatHistory(options: BuildChatHistoryOptions) {
     messages: triggered.active.messages,
     currentTokens,
     activePreset,
+    effectiveModelId,
+    customModels,
     scriptContext,
   });
   const depth = await collectDepthPrompts(options, currentTokens);

@@ -71,13 +71,9 @@
     });
 
     function formatTimestamp(iso: string): string {
-        try {
-            const d = new Date(iso);
-            if (Number.isNaN(d.getTime())) return iso;
-            return d.toLocaleString();
-        } catch {
-            return iso;
-        }
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleString();
     }
 
     async function handleRestore(rev: NodePostgresRevision) {
@@ -146,7 +142,7 @@
             <span class="text-textcolor2">Page {page + 1}</span>
             <CheckInput
                 check={showAllActions}
-                name="설정 자동저장 포함"
+                name={m.internalBackupIncludeAutoSettings()}
                 grayText
                 onChange={(checked: boolean) => {
                     showAllActions = checked;
@@ -224,7 +220,7 @@
                     title="Newer 20"
                 >
                     <ChevronLeftIcon size={15} />
-                    <span>최신</span>
+                    <span>{m.internalBackupNewer()}</span>
                 </button>
                 <span class="px-2 text-xs font-mono text-textcolor2">
                     {revisions.length > 0 ? `${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + revisions.length}` : "0"}
@@ -237,7 +233,7 @@
                     aria-label="Older revisions"
                     title="Older 20"
                 >
-                    <span>이전</span>
+                    <span>{m.internalBackupOlder()}</span>
                     <ChevronRightIcon size={15} />
                 </button>
             </div>

@@ -77,7 +77,7 @@
       <span class="text-textcolor">{m.Speech()}</span>
       <SelectInput className="mb-4 mt-2" bind:value={config.ttsSpeech}>
         <OptionInput value="">Auto</OptionInput>
-        {#each getWebSpeechTTSVoices() as voice (voice)}
+        {#each getWebSpeechTTSVoices() as voice, voiceIndex (`${voice}:${voiceIndex}`)}
           <OptionInput value={voice}>{voice}</OptionInput>
         {/each}
       </SelectInput>
@@ -109,7 +109,7 @@
       bind:value={config.voicevoxConfig.speaker}
     >
       {#await getVOICEVOXVoices() then voices}
-        {#each voices as voice (voice.list ?? voice.name)}
+        {#each voices as voice, voiceIndex (`${voice.list ?? voice.name}:${voiceIndex}`)}
           <OptionInput
             value={voice.list ?? ""}
             selected={config.voicevoxConfig.speaker === voice.list}

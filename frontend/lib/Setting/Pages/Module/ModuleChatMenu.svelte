@@ -14,6 +14,7 @@
     import type { CharacterUpdate } from "@risuai/protocol/domain/character.ts";
     import type { ExactChatUpdate } from "@risuai/protocol/domain/chat.ts";
     import type { ISqlStorage } from "@risuai/storage-core/sqlStorage";
+    import type { SettingFields } from "@risuai/protocol/domain/setting.ts";
     import { getModelInfo } from "src/ts/model/modellist";
     import { buildModuleRootItems, filterModuleRootItems, MODULE_CATALOG_KEYS, type ModuleCatalogEntry } from "./moduleRootItems";
 
@@ -38,7 +39,8 @@
 
     let { close = () => {}, alertMode = false }: Props = $props();
     let moduleSearch = $state('')
-    const moduleSubModelKeys = ["enableModuleSubModel"] as const;
+    const emptyCustomModels: SettingFields["customModels"] = [];
+    const moduleSubModelKeys = ["enableModuleSubModel", "customModels"] as const;
     const settingsQuery = createSqlQuery({
         query: async () => {
             trackSettingKeys(moduleSubModelKeys);
@@ -48,6 +50,7 @@
     });
     const appSettings = $derived({
         enableModuleSubModel: false,
+        customModels: emptyCustomModels,
         ...(settingsQuery.data ?? {}),
     });
     const moduleSettingKeys = ["enabledModules", "moduleFolders", "moduleOrder"] as const;
@@ -225,7 +228,7 @@
         {/if}
         {#if appSettings.enableModuleSubModel && rmodule.subModel}
             <span class="ml-2 text-xs px-1.5 py-0.5 rounded bg-selected/50 text-textcolor2 border border-darkborderc shrink-0">
-                {getModelInfo(rmodule.subModel).fullName || rmodule.subModel}
+                {getModelInfo(rmodule.subModel, { customModels: appSettings.customModels }).fullName || rmodule.subModel}
             </span>
         {/if}
         <div class="grow flex justify-end">

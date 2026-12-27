@@ -153,7 +153,12 @@ async function importJsonlChat(
     void alertError(m.errors_noData());
     return;
   }
-  const created = await sql.chat.create(chaId, "Imported Chat");
+  const existingCount = await sql.chat.count(chaId);
+  const created = await sql.chat.create(
+    chaId,
+    "Imported Chat",
+    existingCount > 0 ? 0 : undefined,
+  );
   await persistNewChatMessages(chaId, created.id, messages);
   selectChat(created.id);
   void alertNormal(m.successImport());
@@ -165,11 +170,14 @@ async function createImportedChats(
   chatsToImport: ImportedChatPayload[],
 ): Promise<string | null> {
   let lastChatId: string | null = null;
+  let existingCount = await sql.chat.count(chaId);
   for (const chatData of chatsToImport) {
     const created = await sql.chat.create(
       chaId,
       chatData.name || "Imported Chat",
+      existingCount > 0 ? 0 : undefined,
     );
+    existingCount += 1;
     await sql.chat.update(created.id, {
       note: chatData.note ?? "",
       localLore: chatData.localLore ?? [],

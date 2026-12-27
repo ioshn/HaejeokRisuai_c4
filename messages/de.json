@@ -1651,5 +1651,8 @@
   "toggleSetDefaultConfirm": "Use the current toggle values as the default for new chats?",
   "toggleDefaultOverwrite": "Overwrite with current toggles",
   "toggleDefaultClear": "Clear the default",
-  "stackedMessageCardLayout": "Gestapeltes Nachrichten-Kartenlayout (volle Breite)"
+  "stackedMessageCardLayout": "Gestapeltes Nachrichten-Kartenlayout (volle Breite)",
+  "internalBackupIncludeAutoSettings": "Automatische Einstellungs-Speicherungen einschließen",
+  "internalBackupNewer": "Neuer",
+  "internalBackupOlder": "Älter"
 }
