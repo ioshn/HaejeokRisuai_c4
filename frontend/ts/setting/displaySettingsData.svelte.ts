@@ -285,6 +285,7 @@ export const displaySizeSettingsItems: SettingItem[] = [
     id: "display.chatLimitSize",
     type: "select",
     labelKey: "chatLimitSize",
+    bindKey: "chatLimitSize",
     getValue: ({ db }) =>
       db.chatLimitSize === -1 ? "-1" : db.chatLimitSize === 2 ? "2" : "1",
     setValue: ({ db }, value: unknown) => {

@@ -1654,5 +1654,6 @@
   "stackedMessageCardLayout": "Bố cục thẻ tin nhắn xếp chồng (toàn chiều rộng)",
   "internalBackupIncludeAutoSettings": "Bao gồm tự động lưu cài đặt",
   "internalBackupNewer": "Mới hơn",
-  "internalBackupOlder": "Cũ hơn"
+  "internalBackupOlder": "Cũ hơn",
+  "longPressToPopupEditor": "Long press message to open popup editor"
 }

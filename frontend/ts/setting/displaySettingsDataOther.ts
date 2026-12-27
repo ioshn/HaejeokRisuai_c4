@@ -373,6 +373,7 @@ export const displayOtherSettingsItems: SettingItem[] = [
     id: "display.leadingDoubleQuote",
     type: "text",
     labelKey: "leadingDoubleQuote",
+    bindKey: "customQuotesData",
     condition: (ctx) => !!ctx.db.customQuotes,
     getValue: ({ db }) => db.customQuotesData?.[0] ?? "",
     setValue: ({ db }, value: unknown) => {
@@ -386,6 +387,7 @@ export const displayOtherSettingsItems: SettingItem[] = [
     id: "display.trailingDoubleQuote",
     type: "text",
     labelKey: "trailingDoubleQuote",
+    bindKey: "customQuotesData",
     condition: (ctx) => !!ctx.db.customQuotes,
     getValue: ({ db }) => db.customQuotesData?.[1] ?? "",
     setValue: ({ db }, value: unknown) => {
@@ -399,6 +401,7 @@ export const displayOtherSettingsItems: SettingItem[] = [
     id: "display.leadingSingleQuote",
     type: "text",
     labelKey: "leadingSingleQuote",
+    bindKey: "customQuotesData",
     condition: (ctx) => !!ctx.db.customQuotes,
     getValue: ({ db }) => db.customQuotesData?.[2] ?? "",
     setValue: ({ db }, value: unknown) => {
@@ -412,6 +415,7 @@ export const displayOtherSettingsItems: SettingItem[] = [
     id: "display.trailingSingleQuote",
     type: "text",
     labelKey: "trailingSingleQuote",
+    bindKey: "customQuotesData",
     condition: (ctx) => !!ctx.db.customQuotes,
     getValue: ({ db }) => db.customQuotesData?.[3] ?? "",
     setValue: ({ db }, value: unknown) => {

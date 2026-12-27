@@ -406,8 +406,8 @@ function hydrateMessageRows(
     return messageSchema.parse(
       rebuildMessage(row, {
         attributes: attrMap.get(key),
-        generation: genMap.get(key),
-        promptInfo: promptInfoMap.get(key),
+        generation: genMap.get(key)?.[0],
+        promptInfo: promptInfoMap.get(key)?.[0],
         promptToggles: promptTogglesMap.get(key),
         promptItems: promptItemsMap.get(key),
       }),

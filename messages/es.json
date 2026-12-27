@@ -1653,5 +1653,6 @@
   "stackedMessageCardLayout": "Diseño de tarjeta de mensaje apilado (ancho completo)",
   "internalBackupIncludeAutoSettings": "Incluir autoguardados de ajustes",
   "internalBackupNewer": "Recientes",
-  "internalBackupOlder": "Anteriores"
+  "internalBackupOlder": "Anteriores",
+  "longPressToPopupEditor": "Long press message to open popup editor"
 }

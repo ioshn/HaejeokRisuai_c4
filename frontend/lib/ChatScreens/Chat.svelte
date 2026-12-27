@@ -731,7 +731,7 @@
   />
 {/snippet}
 
-{#snippet iconButtons(options: { applyTextColors?: boolean } = {})}
+{#snippet iconButtons(options: { applyTextColors?: boolean; translateInMenu?: boolean } = {})}
   <ChatIconButtons
     {hideButtons}
     {isComment}
@@ -759,6 +759,7 @@
     {idx}
     ttsText={isOptimizedStreamingMessage ? rawStreamingText : effectiveMessage}
     applyTextColors={options.applyTextColors ?? true}
+    translateInMenu={options.translateInMenu ?? false}
     onRemove={removeMessage}
     onCopy={handleCopy}
     onToggleTranslation={toggleTranslation}
@@ -936,26 +937,33 @@
         class="flex flex-col w-full min-w-0 mx-auto py-6 px-4 sm:px-8 bg-bgcolor sm:rounded-lg"
         style:max-width={getMaxWidth(appSettings.chatLimitSize)}
       >
-        <div class="flex items-center gap-3 mb-4">
-          {@render senderIcon({ rounded: appSettings.roundIcons })}
-          {#if activeSelection.chaId === "§playground" && sourceMessage}
-            <span class="text-lg sm:text-xl text-textcolor flex items-center">
-              <span>
-                {sourceMessage.role === "char" ? "Assistant" : "User"}
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-3 min-w-0">
+            {@render senderIcon({ rounded: appSettings.roundIcons })}
+            {#if activeSelection.chaId === "§playground" && sourceMessage}
+              <span class="text-lg sm:text-xl text-textcolor flex items-center">
+                <span>
+                  {sourceMessage.role === "char" ? "Assistant" : "User"}
+                </span>
+                {#if !hideButtons}
+                  <button
+                    class="ml-2 text-textcolor2 hover:text-textcolor"
+                    onclick={() => {
+                      void handleToggleRole();
+                    }}
+                  >
+                    <ArrowLeftRightIcon size="18" />
+                  </button>
+                {/if}
               </span>
-              {#if !hideButtons}
-                <button
-                  class="ml-2 text-textcolor2 hover:text-textcolor"
-                  onclick={() => {
-                    void handleToggleRole();
-                  }}
-                >
-                  <ArrowLeftRightIcon size="18" />
-                </button>
-              {/if}
-            </span>
-          {:else if !$HideIconStore}
-            <span class="text-lg sm:text-xl text-textcolor">{name}</span>
+            {:else if !$HideIconStore}
+              <span class="text-lg sm:text-xl text-textcolor truncate">{name}</span>
+            {/if}
+          </div>
+          {#if !hideButtons}
+            <div class="ml-auto shrink-0">
+              {@render iconButtons({ translateInMenu: false })}
+            </div>
           {/if}
         </div>
         <div class="mb-3 leading-relaxed">
@@ -969,7 +977,7 @@
               {@render genInfo()}
             </div>
             <div class="w-full sm:w-auto ml-auto">
-              {@render iconButtons()}
+              {@render iconButtons({ translateInMenu: true })}
             </div>
           </div>
         {/if}
@@ -1010,12 +1018,15 @@
               <span>{name}</span>
             </div>
           {/if}
+          {#if !hideButtons}
+            {@render iconButtons({ translateInMenu: false })}
+          {/if}
         </div>
         {@render genInfo()}
         {@render textBox()}
         {#if !hideButtons}
           <div class="flex items-center justify-end mt-2 pt-1.5 border-t border-darkborderc/30">
-            {@render iconButtons()}
+            {@render iconButtons({ translateInMenu: true })}
           </div>
         {/if}
       </span>

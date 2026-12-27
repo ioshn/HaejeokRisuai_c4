@@ -7,6 +7,7 @@
   import * as m from "src/paraglide/messages";
   import CheckInput from "./GUI/CheckInput.svelte";
   import { getModelInfo, getModelList } from 'src/ts/model/modellist';
+  import { modelFavoritesStore } from 'src/ts/model/modelFavorites.svelte';
   import { ArrowLeft } from "@lucide/svelte";
 
   interface Props {
@@ -56,6 +57,18 @@
     recommendedOnly: !showUnrec,
     groupedByProvider: true
   }));
+
+  let favoriteModels = $derived(
+    modelFavoritesStore.favorites
+      .filter((id) => !excludesPrefix || !id.startsWith(excludesPrefix))
+      .map((id) => {
+        const info = getModelInfo(id, { customModels });
+        return {
+          id,
+          name: info.fullName || info.name || info.shortName || id,
+        };
+      }),
+  );
 
   function providerGroupKey(provider: { providerName: string; models: Array<{ id: string }> }, index: number): string {
     if (provider.providerName === "@as-is") {
@@ -132,6 +145,16 @@
           {/each}
         </Accordion>
       {/if}
+
+      <Accordion name={m.filterFavorites()}>
+        {#if favoriteModels.length === 0}
+          <span class="px-4 py-2 text-xs text-textcolor2">{m.noFavoriteModelsDesc()}</span>
+        {:else}
+          {#each favoriteModels as fav, favIndex (`${fav.id}:${favIndex}`)}
+            <button class="hover:bg-selected px-4 py-2 text-base text-left rounded-lg transition-colors cursor-pointer" onclick={() => { changeModel(fav.id); }}>{fav.name}</button>
+          {/each}
+        {/if}
+      </Accordion>
 
       {#if blankable}
         <button class="hover:bg-selected px-6 py-2 text-lg transition-colors cursor-pointer" onclick={() => { changeModel(''); }}>{noneText || m.none()}</button>

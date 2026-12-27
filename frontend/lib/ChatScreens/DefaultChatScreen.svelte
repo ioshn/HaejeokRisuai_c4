@@ -852,16 +852,8 @@
 <div
   class="w-full h-full relative"
   style={customStyle}
-  role="button"
-  tabindex="0"
+  role="presentation"
   onclick={() => { openMenu = false; }}
-  onkeydown={(event) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openMenu = false;
-    }
-  }}
 >
   {#if appSettings.scrollNavButtonType !== "off" && totalMessageCount > 0}
     <div
