@@ -2615,5 +2615,16 @@
   "stackedMessageCardLayout": "메시지 카드 상단 헤더 레이아웃 (전체 폭 본문)",
   "internalBackupIncludeAutoSettings": "설정 자동저장 포함",
   "internalBackupNewer": "최신",
-  "internalBackupOlder": "이전"
+  "internalBackupOlder": "이전",
+  "applyAdditionalParamsToAll": "모든 모델에 추가 파라미터 적용",
+  "blockquoteStyling": "인용구 스타일 적용",
+  "coldStorage": "콜드 스토리지",
+  "disableSeperateParameterChangeOnPresetChange": "프리셋 변경 시 별도 파라미터 변경 비활성화",
+  "dynamicModelRegistry": "동적 모델 레지스트리",
+  "enableRemoteSaving": "원격 저장 활성화",
+  "enableRisuaiProTools": "RisuAI 프로 툴 활성화",
+  "longPressToPopupEditor": "메시지 길게 눌러 팝업 편집기 열기",
+  "moveInsteadOfCopyOnCMPConvert": "CMP 변환 시 복사 대신 이동",
+  "pluginDevelopMode": "플러그인 개발자 모드",
+  "waitingMinigame": "대기 중 미니게임"
 }

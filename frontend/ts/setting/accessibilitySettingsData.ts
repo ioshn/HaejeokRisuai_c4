@@ -229,11 +229,6 @@ export const accessibilitySettingsItems: SettingItem[] = [
     fallbackLabel: "Message card stacked layout",
     bindKey: "stackedMessageCardLayout",
     getValue: (ctx) => ctx.db.stackedMessageCardLayout ?? true,
-    setValue: (ctx, val) => {
-      if (typeof val === "boolean") {
-        ctx.db.stackedMessageCardLayout = val;
-      }
-    },
     keywords: ["message", "card", "layout", "stacked", "avatar", "width"],
   },
   {

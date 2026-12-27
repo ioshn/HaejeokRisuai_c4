@@ -57,6 +57,7 @@
     idx: number;
     ttsText: string;
     applyTextColors?: boolean;
+    translateInMenu?: boolean;
     onRemove: (event: MouseEvent, recursive?: boolean) => void | Promise<void>;
     onCopy: () => Promise<void>;
     onToggleTranslation: () => void;
@@ -97,6 +98,7 @@
     idx,
     ttsText,
     applyTextColors = true,
+    translateInMenu = false,
     onRemove,
     onCopy,
     onToggleTranslation,
@@ -210,7 +212,7 @@
   });
 </script>
 
-{#snippet translationButton(showNames = false)}
+{#snippet translateToggleButton(showNames = false)}
   {#if translator !== "" && !blankMessage && !isOptimizedStreamingMessage}
     <button
       class={"flex items-center cursor-pointer hover:text-blue-500 transition-colors button-icon-translate " +
@@ -225,6 +227,9 @@
       {/if}
     </button>
   {/if}
+{/snippet}
+
+{#snippet editButtons(showNames = false)}
   {#if idx > -1 && !isOptimizedStreamingMessage}
     <button
       title={m.edit()}
@@ -441,19 +446,28 @@
     {:else}
       <span class="text-xs">{statusMessage}</span>
       <div class="flex items-center ml-2 gap-2">
-        {@render translationButton()}
+        {#if !translateInMenu || !activeCharacter}
+          {@render translateToggleButton(false)}
+        {/if}
+        {@render editButtons(false)}
         {#if !activeCharacter}
           {@render majorIconButtonsBody(false)}
         {:else if isDesktopWidth}
           {@render majorIconButtonsBody(false, "bar")}
           {@render branchButton(false)}
           <PopupButton>
+            {#if translateInMenu}
+              {@render translateToggleButton(true)}
+            {/if}
             {@render majorIconButtonsBody(true, "menu")}
             {@render minorIconButtonsBody(true)}
           </PopupButton>
         {:else}
           {@render branchButton(false)}
           <PopupButton>
+            {#if translateInMenu}
+              {@render translateToggleButton(true)}
+            {/if}
             {@render majorIconButtonsBody(true)}
             {@render minorIconButtonsBody(true)}
           </PopupButton>

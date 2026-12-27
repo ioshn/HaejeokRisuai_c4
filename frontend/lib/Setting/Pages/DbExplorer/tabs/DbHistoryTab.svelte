@@ -1,5 +1,7 @@
 <script lang="ts">
     import {
+        ChevronLeftIcon,
+        ChevronRightIcon,
         HistoryIcon,
         LayersIcon,
         RotateCcwIcon,
@@ -11,6 +13,7 @@
     } from '@lucide/svelte'
     import * as m from "src/paraglide/messages";import { SvelteSet } from 'svelte/reactivity'
     import Button from 'src/lib/UI/GUI/Button.svelte'
+    import CheckInput from 'src/lib/UI/GUI/CheckInput.svelte'
     import TextInput from 'src/lib/UI/GUI/TextInput.svelte'
     import type { NodePostgresRevision } from 'src/ts/storage/sql/nodeStorageTypes'
     import type { HistoryScopeFilter } from '../types'
@@ -21,11 +24,25 @@
 
     interface Props {
         revisions: NodePostgresRevision[]
+        chunkPage?: number
+        chunkSize?: number
+        hasMoreChunks?: boolean
+        meaningfulOnly?: boolean
+        loading?: boolean
+        onChunkPageChange?: (nextPage: number) => void
+        onMeaningfulOnlyChange?: (nextValue: boolean) => void
         onRevisionRestored?: () => void
     }
 
     const {
         revisions,
+        chunkPage = 0,
+        chunkSize = 1000,
+        hasMoreChunks = false,
+        meaningfulOnly = true,
+        loading = false,
+        onChunkPageChange,
+        onMeaningfulOnlyChange,
         onRevisionRestored
     }: Props = $props()
 
@@ -33,8 +50,8 @@
     let selectedScope = $state<HistoryScopeFilter>('all')
     let selectedAction = $state<string>('all')
     let actionSearch = $state('')
-    let pageSize = $state<number | 'all'>(50)
-    let displayedCount = $state<number>(100)
+    let pageSize = $state<number>(50)
+    let localPage = $state<number>(0)
     let expandedRevisionId = $state<number | null>(null)
 
     // ── Comparison Mode State ──
@@ -54,7 +71,15 @@
 
     // ── Derived Statistics ──
     const activeRevisionId = $derived(
-        revisions[0]?.id ?? null
+        chunkPage === 0 ? (revisions[0]?.id ?? null) : null
+    )
+
+    const chunkRangeStart = $derived(
+        revisions.length > 0 ? chunkPage * chunkSize + 1 : 0
+    )
+
+    const chunkRangeEnd = $derived(
+        chunkPage * chunkSize + revisions.length
     )
 
     const totalRestores = $derived(
@@ -100,12 +125,28 @@
         return list
     })
 
-    // Paginated / View-limited slice
+    const totalLocalPages = $derived(
+        Math.max(1, Math.ceil(filteredRevisions.length / pageSize))
+    )
+
+    const clampedLocalPage = $derived(
+        Math.min(localPage, totalLocalPages - 1)
+    )
+
+    // Paginated DOM slice inside the loaded server chunk to avoid DOM OOM
     const visibleRevisions = $derived.by(() => {
-        if (pageSize === 'all') {
-            return filteredRevisions
-        }
-        return filteredRevisions.slice(0, typeof pageSize === 'number' ? pageSize : displayedCount)
+        const start = clampedLocalPage * pageSize
+        return filteredRevisions.slice(start, start + pageSize)
+    })
+
+    // Reset local page when filters, page size, or loaded chunk changes
+    $effect(() => {
+        void revisions
+        void selectedScope
+        void selectedAction
+        void actionSearch
+        void pageSize
+        localPage = 0
     })
 
     // ── Jump to Revision & Highlight ──
@@ -115,6 +156,11 @@
             selectedScope = 'all'
             selectedAction = 'all'
             actionSearch = ''
+        }
+
+        const idx = filteredRevisions.findIndex((r) => r.id === id)
+        if (idx >= 0) {
+            localPage = Math.floor(idx / pageSize)
         }
 
         setTimeout(() => {
@@ -365,9 +411,24 @@
                         <option value={50}>50</option>
                         <option value={100}>100</option>
                         <option value={200}>200</option>
-                        <option value="all">{m.dbHistoryPageSizeAll()} ({revisions.length})</option>
+                        <option value={500}>500</option>
                     </select>
                 </div>
+
+                <!-- Include Auto-Setting Saves Toggle -->
+                {#if onMeaningfulOnlyChange}
+                    <div class="flex items-center text-xs px-1">
+                        <CheckInput
+                            check={!meaningfulOnly}
+                            name={m.internalBackupIncludeAutoSettings()}
+                            grayText
+                            margin={false}
+                            onChange={(checked) => {
+                                onMeaningfulOnlyChange(!checked)
+                            }}
+                        />
+                    </div>
+                {/if}
 
                 <!-- Compare Mode Toggle Button -->
                 <Button
@@ -383,6 +444,55 @@
                 </Button>
             </div>
         </div>
+
+        <!-- Server-Side 1,000-Item Chunk Navigation Bar -->
+        {#if onChunkPageChange}
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-darkborderc/60 bg-bgcolor/40 px-3 py-2 text-xs">
+                <div class="flex items-center gap-2 text-textcolor2 font-mono">
+                    {#if revisions.length > 0}
+                        <span>
+                            #{chunkRangeStart.toLocaleString()}–#{chunkRangeEnd.toLocaleString()}
+                            ({revisions[0]?.id ? `rev #${revisions[0].id}` : ''}
+                            {#if revisions.length > 1 && revisions[revisions.length - 1]?.id}
+                                ~ #{revisions[revisions.length - 1].id}
+                            {/if})
+                        </span>
+                    {:else}
+                        <span>0</span>
+                    {/if}
+                </div>
+                <div class="flex items-center gap-1.5">
+                    {#if chunkPage > 0}
+                        <Button
+                            size="sm"
+                            disabled={loading}
+                            className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor text-xs px-2.5 py-1"
+                            onclick={() => onChunkPageChange(0)}
+                        >
+                            1–{chunkSize.toLocaleString()}
+                        </Button>
+                    {/if}
+                    <Button
+                        size="sm"
+                        disabled={loading || chunkPage === 0}
+                        className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor text-xs px-2.5 py-1 flex items-center gap-1"
+                        onclick={() => onChunkPageChange(Math.max(0, chunkPage - 1))}
+                    >
+                        <ChevronLeftIcon size={14} />
+                        <span>{m.internalBackupNewer()} ({chunkSize.toLocaleString()})</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        disabled={loading || !hasMoreChunks}
+                        className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor text-xs px-2.5 py-1 flex items-center gap-1"
+                        onclick={() => onChunkPageChange(chunkPage + 1)}
+                    >
+                        <span>{m.internalBackupOlder()} ({chunkSize.toLocaleString()})</span>
+                        <ChevronRightIcon size={14} />
+                    </Button>
+                </div>
+            </div>
+        {/if}
 
         <!-- Action Quick Filter Chips -->
         {#if uniqueActions.length > 0}
@@ -445,15 +555,34 @@
                 {/each}
             </div>
 
-            <!-- "Show More" Button if limited view is active -->
-            {#if pageSize !== 'all' && typeof pageSize === 'number' && filteredRevisions.length > pageSize}
-                <div class="pt-3 flex justify-center">
+            <!-- Local DOM Page Navigation inside the loaded 1,000-item chunk -->
+            {#if totalLocalPages > 1}
+                <div class="pt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
                     <Button
                         size="sm"
-                        className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor font-medium px-6 py-2"
-                        onclick={() => pageSize = 'all'}
+                        disabled={clampedLocalPage === 0}
+                        className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor px-3 py-1.5 flex items-center gap-1"
+                        onclick={() => {
+                            localPage = Math.max(0, clampedLocalPage - 1)
+                        }}
                     >
-                        Show All {filteredRevisions.length} Revisions
+                        <ChevronLeftIcon size={14} />
+                        <span>{m.internalBackupNewer()}</span>
+                    </Button>
+                    <span class="px-2 text-textcolor2">
+                        {clampedLocalPage + 1} / {totalLocalPages}
+                        ({filteredRevisions.length.toLocaleString()})
+                    </span>
+                    <Button
+                        size="sm"
+                        disabled={clampedLocalPage >= totalLocalPages - 1}
+                        className="bg-darkbutton hover:bg-darkbutton/80 text-textcolor px-3 py-1.5 flex items-center gap-1"
+                        onclick={() => {
+                            localPage = Math.min(totalLocalPages - 1, clampedLocalPage + 1)
+                        }}
+                    >
+                        <span>{m.internalBackupOlder()}</span>
+                        <ChevronRightIcon size={14} />
                     </Button>
                 </div>
             {/if}

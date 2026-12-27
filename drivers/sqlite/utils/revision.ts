@@ -218,7 +218,7 @@ export async function beginAuditRevision(
  * tables are never full-scanned.
  *
  * @param db - Kysely database instance. / Kysely 데이터베이스 인스턴스.
- * @param limit - Maximum number of revisions to return (default 200, max 500). / 반환할 최대 리비전 수 (기본 200, 최대 500).
+ * @param limit - Maximum number of revisions to return (default 200, max 1001). / 반환할 최대 리비전 수 (기본 200, 최대 1001).
  * @param offset - Zero-based offset for pagination (default 0). / 페이지네이션용 0-기반 오프셋 (기본 0).
  * @returns Ordered list of revision summaries. / 정렬된 리비전 요약 목록.
  */
@@ -234,7 +234,7 @@ export async function listRevisions(
     if (!Number.isSafeInteger(n) || n <= 0) {
       throw new PostgresPayloadError("limit must be a positive integer");
     }
-    parsedLimit = Math.min(n, 500);
+    parsedLimit = Math.min(n, 1001);
   }
   let parsedOffset = 0;
   if (offset !== undefined) {

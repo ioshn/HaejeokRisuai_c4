@@ -406,7 +406,7 @@ manualEntries.push(
   },
 );
 
-const SETTING_CONTEXT_KEYS = [
+export const SETTING_CONTEXT_KEYS = [
   "translator",
   "translatorType",
   "fixedChatTextarea",

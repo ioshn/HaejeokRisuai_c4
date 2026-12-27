@@ -36,11 +36,16 @@
 
     let { close = () => {} }: Props = $props()
 
+    const REVISION_CHUNK_SIZE = 1000
+
     let currentTab = $state<DbExplorerTabType>('tables')
     let configEnabled = $state<boolean | null>(null)
     let tables = $state<NodePostgresTableInfo[]>([])
     let revisions = $state<NodePostgresRevision[]>([])
     let revisionsLoaded = $state(false)
+    let revisionChunkPage = $state(0)
+    let revisionHasMore = $state(false)
+    let revisionMeaningfulOnly = $state(true)
     let statsLoaded = $state(false)
     let tokenUsage = $state<NodePostgresTokenUsage[]>([])
     let busy = $state(false)
@@ -246,6 +251,49 @@
         thumbnailUrls.clear()
     }
 
+    /**
+     * Fetches one server-side revision chunk (up to 1,000 rows) with a 1-row
+     * lookahead to determine whether older chunks exist.
+     * 이전 청크 존재 여부를 확인하기 위한 1행 선행 조회를 포함해 서버 측 리비전
+     * 청크(최대 1,000행) 하나를 조회함.
+     *
+     * @param chunkPage - Zero-based chunk index. 0-기반 청크 인덱스.
+     * @param meaningfulOnly - Whether to exclude setting auto-save noise. 설정 자동저장 노이즈 제외 여부.
+     */
+    async function fetchRevisionChunk(
+        chunkPage: number,
+        meaningfulOnly: boolean,
+    ) {
+        const storage = getNodeStorage().sql
+        const rows = await storage.revision.list(
+            REVISION_CHUNK_SIZE + 1,
+            chunkPage * REVISION_CHUNK_SIZE,
+            meaningfulOnly,
+        )
+        const hasMore = rows.length > REVISION_CHUNK_SIZE
+        revisions = hasMore ? rows.slice(0, REVISION_CHUNK_SIZE) : rows
+        revisionHasMore = hasMore
+        revisionChunkPage = chunkPage
+        revisionMeaningfulOnly = meaningfulOnly
+        revisionsLoaded = true
+    }
+
+    async function handleLoadRevisionChunk(
+        chunkPage: number,
+        meaningfulOnly: boolean,
+    ) {
+        if (!configEnabled) return
+        busy = true
+        error = ''
+        try {
+            await fetchRevisionChunk(Math.max(0, chunkPage), meaningfulOnly)
+        } catch (err) {
+            error = `${err}`
+        } finally {
+            busy = false
+        }
+    }
+
     async function loadTabData(tab: DbExplorerTabType, force = false) {
         if (!configEnabled) return
         busy = true
@@ -255,8 +303,10 @@
             if (tab === 'tables') {
                 tables = await storage.table.list()
             } else if (tab === 'history' && (force || !revisionsLoaded)) {
-                revisions = await storage.revision.list(200)
-                revisionsLoaded = true
+                await fetchRevisionChunk(
+                    force ? 0 : revisionChunkPage,
+                    revisionMeaningfulOnly,
+                )
             } else if (tab === 'stats' && (force || !statsLoaded)) {
                 tokenUsage = await storage.stats.tokenUsage()
                 remoteBotStats = typeof storage.stats.botChats === 'function' ? await storage.stats.botChats() : null
@@ -281,14 +331,15 @@
             if (!config.enabled) {
                 tables = []
                 revisions = []
+                revisionChunkPage = 0
+                revisionHasMore = false
                 tokenUsage = []
                 remoteBotStats = null
                 return
             }
             tables = await storage.table.list()
             if (currentTab === 'history') {
-                revisions = await storage.revision.list(200)
-                revisionsLoaded = true
+                await fetchRevisionChunk(0, revisionMeaningfulOnly)
             } else if (currentTab === 'stats') {
                 tokenUsage = await storage.stats.tokenUsage()
                 remoteBotStats = typeof storage.stats.botChats === 'function' ? await storage.stats.botChats() : null
@@ -438,6 +489,17 @@
                 {#if currentTab === 'history'}
                     <DbHistoryTab
                         {revisions}
+                        chunkPage={revisionChunkPage}
+                        chunkSize={REVISION_CHUNK_SIZE}
+                        hasMoreChunks={revisionHasMore}
+                        meaningfulOnly={revisionMeaningfulOnly}
+                        loading={busy}
+                        onChunkPageChange={(nextPage) => {
+                            void handleLoadRevisionChunk(nextPage, revisionMeaningfulOnly)
+                        }}
+                        onMeaningfulOnlyChange={(nextValue) => {
+                            void handleLoadRevisionChunk(0, nextValue)
+                        }}
                         onRevisionRestored={refreshTables}
                     />
                 {/if}

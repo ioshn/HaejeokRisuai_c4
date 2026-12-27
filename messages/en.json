@@ -2661,5 +2661,6 @@
   "stackedMessageCardLayout": "Stacked message card layout (full-width body)",
   "internalBackupIncludeAutoSettings": "Include setting auto-saves",
   "internalBackupNewer": "Newer",
-  "internalBackupOlder": "Older"
+  "internalBackupOlder": "Older",
+  "longPressToPopupEditor": "Long press message to open popup editor"
 }

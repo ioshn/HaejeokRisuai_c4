@@ -1696,5 +1696,6 @@
   "stackedMessageCardLayout": "堆叠式消息卡片布局（全宽正文）",
   "internalBackupIncludeAutoSettings": "包含设置自动保存",
   "internalBackupNewer": "较新",
-  "internalBackupOlder": "较旧"
+  "internalBackupOlder": "较旧",
+  "longPressToPopupEditor": "Long press message to open popup editor"
 }
