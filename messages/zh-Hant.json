@@ -1765,5 +1765,9 @@
   "internalBackupIncludeAutoSettings": "包含設定自動儲存",
   "internalBackupNewer": "較新",
   "internalBackupOlder": "較舊",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "從側邊欄取消註冊",
+  "unregisterProviderFromSidebarNoKeyHint": "未設定 API 金鑰或 URL 時將自動從側邊欄模型清單中隱藏。",
+  "sidebarProviderHiddenBadge": "已隱藏",
+  "sidebarProviderNoApiKey": "無金鑰"
 }

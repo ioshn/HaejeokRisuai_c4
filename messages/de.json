@@ -1656,5 +1656,9 @@
   "internalBackupIncludeAutoSettings": "Automatische Einstellungs-Speicherungen einschließen",
   "internalBackupNewer": "Neuer",
   "internalBackupOlder": "Älter",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "Aus Seitenleiste ausblenden",
+  "unregisterProviderFromSidebarNoKeyHint": "Wird ohne konfigurierten API-Schlüssel oder URL automatisch in der Seitenleiste ausgeblendet.",
+  "sidebarProviderHiddenBadge": "Ausgeblendet",
+  "sidebarProviderNoApiKey": "Kein Schlüssel"
 }

@@ -33,7 +33,7 @@ const SETTING_KEYS = [
   "genTime", "generationSeed", "generationStatsPosition", "globalChatVariables", "globalNote", "globalscript",
   "goCharacterOnImport", "google", "googleClaudeTokenizing", "googleSafetySettings", "gptVisionQuality", "groupOtherBotRole",
   "groupTemplate", "guiHTML", "hamburgerButtonBottom", "hanuraiEnable", "hanuraiSplit", "hanuraiTokens",
-  "heightMode", "hideAllImages", "hideApiKey", "hideRealm", "hordeConfig", "hotkeys",
+  "heightMode", "hiddenSidebarProviders", "hideAllImages", "hideApiKey", "hideRealm", "hordeConfig", "hotkeys",
   "htmlTranslation", "hubServerType", "huggingfaceKey", "hypaAllocatedTokens", "hypaChunkSize", "hypaCustomSettings",
   "hypaMemory", "hypaMemoryKey", "hypaModel", "hypaV3", "hypaV3PresetId", "hypaV3Presets",
   "hypaV3Settings", "hypav2", "iconsize", "igpPrompt", "illustration", "imageCompression",

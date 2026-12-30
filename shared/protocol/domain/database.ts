@@ -506,6 +506,8 @@ export interface DatabaseSettings extends PresetSettings {
   stackedMessageCardLayout?: boolean;
   /** Show action icon buttons on the top-right header of message cards in addition to the bottom footer. */
   showMessageCardTopButtons?: boolean;
+  /** Provider keys hidden from the sidebar model binding popup. */
+  hiddenSidebarProviders?: string[];
   generationStatsPosition?: GenerationStatsPosition;
   chatLoadInitialPages?: number;
   chatLoadAdditionalPages?: number;

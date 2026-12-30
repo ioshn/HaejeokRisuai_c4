@@ -1656,5 +1656,9 @@
   "internalBackupIncludeAutoSettings": "Bao gồm tự động lưu cài đặt",
   "internalBackupNewer": "Mới hơn",
   "internalBackupOlder": "Cũ hơn",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "Ẩn khỏi thanh bên",
+  "unregisterProviderFromSidebarNoKeyHint": "Tự động ẩn khỏi danh sách mô hình thanh bên khi chưa cấu hình khóa API hoặc URL.",
+  "sidebarProviderHiddenBadge": "Đã ẩn",
+  "sidebarProviderNoApiKey": "Chưa có khóa"
 }

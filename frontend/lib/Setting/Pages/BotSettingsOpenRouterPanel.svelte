@@ -28,13 +28,37 @@
         open: boolean;
         inUse: boolean;
         onToggle: () => void;
+        sidebarHidden?: boolean;
+        hasCredentials?: boolean;
+        requiresCredentials?: boolean;
+        onSidebarHiddenChange?: (hidden: boolean) => void;
     }
 
-    let { appSettings = $bindable(), activePreset = $bindable(), providerModelRole = $bindable(), open, inUse, onToggle }: Props = $props();
+    let {
+        appSettings = $bindable(),
+        activePreset = $bindable(),
+        providerModelRole = $bindable(),
+        open,
+        inUse,
+        onToggle,
+        sidebarHidden = false,
+        hasCredentials = true,
+        requiresCredentials = false,
+        onSidebarHiddenChange,
+    }: Props = $props();
     const currentOverride = $derived(getProviderModelOverride(activePreset, providerModelRole));
 </script>
 
-<BotSettingsProviderSection title="OpenRouter" {open} {inUse} onclick={onToggle}>
+<BotSettingsProviderSection
+    title="OpenRouter"
+    {open}
+    {inUse}
+    onclick={onToggle}
+    {sidebarHidden}
+    {hasCredentials}
+    {requiresCredentials}
+    {onSidebarHiddenChange}
+>
     <BotSettingsProviderRoleSelector providerName="OpenRouter" seperateModelsForAxModels={activePreset.seperateModelsForAxModels} bind:providerModelRole />
 
     <span class="text-xs text-textcolor2">OpenRouter {m.apiKey()}</span>

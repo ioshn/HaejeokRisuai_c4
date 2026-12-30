@@ -18,6 +18,10 @@
     import { resolveChatBoundModel } from "src/ts/process/request/chatModelBinding";
     import { applyRoleCustomFlagOverridesFromMap } from "src/ts/process/request/modelReasoningEffort";
     import { pocketRegistryStore } from "src/ts/model/pocketRegistry/state.svelte";
+    import {
+        computeProviderInUseMap,
+        listAllProviderEntries,
+    } from "src/ts/model/providerVisibility";
     import PocketRegistryControls from "./Model/PocketRegistryControls.svelte";
     import BotSettingsProviderPanel from "./BotSettingsProviderPanel.svelte";
     import BotSettingsParametersSection from "./BotSettingsParametersSection.svelte";
@@ -101,6 +105,7 @@
             modelAdditionalParams: values.modelAdditionalParams ?? {},
             modelReasoningEffort: values.modelReasoningEffort ?? {},
             roleCustomFlagOverrides: values.roleCustomFlagOverrides ?? { main: {}, sub: {} },
+            hiddenSidebarProviders: values.hiddenSidebarProviders ?? [],
             OaiCompAPIKeys: values.OaiCompAPIKeys ?? {},
         };
         appSettings = normalized;
@@ -437,8 +442,7 @@
         return set;
     });
 
-    let usesOllamaLocal = $derived(configuredModelIds.includes('ollama-hosted'))
-    let usesOllamaCloud = $derived(configuredModelIds.includes('ollama-cloud'))
+    let usesOllamaCloud = $derived(configuredModelIds.includes('ollama-cloud'));
 
     let activeProviders = $derived(collectActiveProviders(
         modelInfo,
@@ -447,25 +451,24 @@
         (modelId) => getModelInfo(modelId, { customModels: liveCustomModels }),
     ));
 
-    let isProviderActive = (provider: LLMProvider) => activeProviders.has(provider);
-    let usesGoogle = $derived(isProviderActive(LLMProvider.GoogleCloud));
-    let usesVertex = $derived(isProviderActive(LLMProvider.VertexAI));
-    let usesAnthropicOrAWS = $derived(isProviderActive(LLMProvider.Anthropic) || isProviderActive(LLMProvider.AWS));
-    let usesOpenAI = $derived(isProviderActive(LLMProvider.OpenAI));
-    let usesMistral = $derived(isProviderActive(LLMProvider.Mistral));
-    let usesNovelAI = $derived(isProviderActive(LLMProvider.NovelAI));
-    let usesNovelList = $derived(isProviderActive(LLMProvider.NovelList));
-    let usesCohere = $derived(isProviderActive(LLMProvider.Cohere));
-    let usesMancer = $derived(configuredModelIds.some((modelId) => modelId.startsWith('mancer')));
-    let usesOpenRouter = $derived(configuredModelIds.includes('openrouter'));
-    let usesNanoGPT = $derived(configuredModelIds.includes('nanogpt'));
-    let usesReverseProxy = $derived(configuredModelIds.includes('reverse_proxy'));
-    let usesHorde = $derived(configuredModelIds.some((modelId) => modelId.startsWith('horde')));
-    let usesKobold = $derived(configuredModelIds.includes('kobold'));
-    let usesTextGen = $derived(configuredModelIds.includes('textgen_webui'));
-    let usesOoba = $derived(configuredModelIds.includes('ooba'));
-    let usesCustomPlugin = $derived(activePreset.aiModel === 'custom' || activePreset.subModel === 'custom');
-    let usesEcho = $derived(configuredModelIds.includes('echo_model'));
+    let dynamicRegistryProviders = $derived(
+        pocketRegistryStore.providers.filter(
+            (p) => !p.usesDedicatedSettingKey && Boolean(p.keyIdentifier),
+        ),
+    );
+
+    let providerInUse = $derived(
+        computeProviderInUseMap(
+            {
+                activeProviders,
+                configuredModelIds,
+                activeKeyIdentifiers,
+                presetAiModel: activePreset.aiModel,
+                presetSubModel: activePreset.subModel,
+            },
+            dynamicRegistryProviders,
+        ),
+    );
 
     function isProviderOpen(key: string, inUse: boolean): boolean {
         return openProviders[key] ?? inUse;
@@ -477,34 +480,8 @@
     }
 
     function toggleAllProviders() {
-        const providers: Array<{ key: string; inUse: boolean }> = [
-            { key: 'google', inUse: usesGoogle },
-            { key: 'vertex', inUse: usesVertex },
-            { key: 'openai', inUse: usesOpenAI },
-            { key: 'anthropic', inUse: usesAnthropicOrAWS },
-            { key: 'openrouter', inUse: usesOpenRouter },
-            { key: 'nanogpt', inUse: usesNanoGPT },
-            { key: 'ollama', inUse: usesOllamaLocal || usesOllamaCloud },
-            { key: 'proxy', inUse: usesReverseProxy },
-            { key: 'mistral', inUse: usesMistral },
-            { key: 'cohere', inUse: usesCohere },
-            { key: 'novelai', inUse: usesNovelAI },
-            { key: 'novellist', inUse: usesNovelList },
-            { key: 'mancer', inUse: usesMancer },
-            { key: 'horde', inUse: usesHorde },
-            { key: 'kobold', inUse: usesKobold },
-            { key: 'textgen', inUse: usesTextGen },
-            { key: 'ooba', inUse: usesOoba },
-            { key: 'plugin', inUse: usesCustomPlugin },
-            { key: 'echo', inUse: usesEcho },
-            ...pocketRegistryStore.providers
-                .filter((p) => !p.usesDedicatedSettingKey && Boolean(p.keyIdentifier))
-                .map((p) => ({
-                    key: `reg_${p.id}`,
-                    inUse: activeKeyIdentifiers.has(p.keyIdentifier ?? p.id),
-                })),
-        ];
-        const allOpen = providers.every(p => isProviderOpen(p.key, p.inUse));
+        const providers = listAllProviderEntries(providerInUse, dynamicRegistryProviders);
+        const allOpen = providers.every((p) => isProviderOpen(p.key, p.inUse));
         for (const p of providers) {
             openProviders[p.key] = !allOpen;
         }
@@ -714,27 +691,7 @@
                 {toggleProvider}
                 {toggleAllProviders}
                 {clearVertexToken}
-                usesGoogle={usesGoogle}
-                usesVertex={usesVertex}
-                usesOpenAI={usesOpenAI}
-                usesAnthropicOrAWS={usesAnthropicOrAWS}
-                usesOpenRouter={usesOpenRouter}
-                usesNanoGPT={usesNanoGPT}
-                usesOllamaLocal={usesOllamaLocal}
-                usesOllamaCloud={usesOllamaCloud}
-                usesReverseProxy={usesReverseProxy}
-                usesMistral={usesMistral}
-                usesCohere={usesCohere}
-                usesNovelAI={usesNovelAI}
-                usesNovelList={usesNovelList}
-                usesMancer={usesMancer}
-                usesHorde={usesHorde}
-                usesKobold={usesKobold}
-                usesTextGen={usesTextGen}
-                usesOoba={usesOoba}
-                usesCustomPlugin={usesCustomPlugin}
-                usesEcho={usesEcho}
-                {activeKeyIdentifiers}
+                {providerInUse}
             />
         {/if}
     </div>

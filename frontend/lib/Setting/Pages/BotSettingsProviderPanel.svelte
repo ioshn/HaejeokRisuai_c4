@@ -17,6 +17,11 @@
     import ChatFormatSettings from "./ChatFormatSettings.svelte";
     import { pocketRegistryStore } from "src/ts/model/pocketRegistry/state.svelte";
     import {
+        hasProviderCredentials,
+        providerRequiresCredentials,
+        registryProviderKey,
+    } from "src/ts/model/providerVisibility";
+    import {
         type BotPresetSettings,
         type BotSettings,
         type NanoGPTInputMode,
@@ -34,27 +39,7 @@
         toggleProvider: (key: string, inUse: boolean) => void;
         toggleAllProviders: () => void;
         clearVertexToken: () => void;
-        usesGoogle: boolean;
-        usesVertex: boolean;
-        usesOpenAI: boolean;
-        usesAnthropicOrAWS: boolean;
-        usesOpenRouter: boolean;
-        usesNanoGPT: boolean;
-        usesOllamaLocal: boolean;
-        usesOllamaCloud: boolean;
-        usesReverseProxy: boolean;
-        usesMistral: boolean;
-        usesCohere: boolean;
-        usesNovelAI: boolean;
-        usesNovelList: boolean;
-        usesMancer: boolean;
-        usesHorde: boolean;
-        usesKobold: boolean;
-        usesTextGen: boolean;
-        usesOoba: boolean;
-        usesCustomPlugin: boolean;
-        usesEcho: boolean;
-        activeKeyIdentifiers?: ReadonlySet<string>;
+        providerInUse: Readonly<Record<string, boolean>>;
     }
 
     let {
@@ -66,27 +51,7 @@
         toggleProvider,
         toggleAllProviders,
         clearVertexToken,
-        usesGoogle,
-        usesVertex,
-        usesOpenAI,
-        usesAnthropicOrAWS,
-        usesOpenRouter,
-        usesNanoGPT,
-        usesOllamaLocal,
-        usesOllamaCloud,
-        usesReverseProxy,
-        usesMistral,
-        usesCohere,
-        usesNovelAI,
-        usesNovelList,
-        usesMancer,
-        usesHorde,
-        usesKobold,
-        usesTextGen,
-        usesOoba,
-        usesCustomPlugin,
-        usesEcho,
-        activeKeyIdentifiers = new Set<string>(),
+        providerInUse,
     }: Props = $props();
 
     let oaiCompRegistryProviders = $derived(
@@ -105,6 +70,42 @@
             [keyId]: val,
         };
     }
+
+    /**
+     * Updates whether one provider key is explicitly unregistered from the sidebar popup.
+     * 특정 프로바이더 키의 사이드바 팝업 등록 해제 상태를 갱신함.
+     *
+     * @param key - Canonical provider key. 정규 프로바이더 키.
+     * @param hidden - True to hide from sidebar. 사이드바에서 숨기려면 true.
+     */
+    function setProviderSidebarHidden(key: string, hidden: boolean): void {
+        const current = appSettings.hiddenSidebarProviders ?? [];
+        const hasKey = current.includes(key);
+        if (hidden && !hasKey) {
+            appSettings.hiddenSidebarProviders = [...current, key];
+        } else if (!hidden && hasKey) {
+            appSettings.hiddenSidebarProviders = current.filter((item) => item !== key);
+        }
+    }
+
+    /**
+     * Builds shared section props for a provider card from the single providerVisibility table.
+     * 단일 providerVisibility 테이블에서 프로바이더 카드의 공통 섹션 props를 생성함.
+     *
+     * @param key - Canonical provider key. 정규 프로바이더 키.
+     * @returns Section open/inUse/visibility props. 섹션 열림/사용중/표시 props.
+     */
+    function sectionProps(key: string) {
+        const inUse = Boolean(providerInUse[key]);
+        return {
+            open: isProviderOpen(key, inUse),
+            inUse,
+            sidebarHidden: (appSettings.hiddenSidebarProviders ?? []).includes(key),
+            hasCredentials: hasProviderCredentials(key, appSettings, activePreset),
+            requiresCredentials: providerRequiresCredentials(key),
+            onSidebarHiddenChange: (hidden: boolean) => setProviderSidebarHidden(key, hidden),
+        };
+    }
 </script>
 
 <div class="flex flex-col gap-3">
@@ -121,13 +122,13 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        <BotSettingsProviderSection title="Google AI Studio" open={isProviderOpen('google', usesGoogle)} inUse={usesGoogle} onclick={() => toggleProvider('google', usesGoogle)}>
+        <BotSettingsProviderSection title="Google AI Studio" {...sectionProps('google')} onclick={() => toggleProvider('google', Boolean(providerInUse.google))}>
             <span class="text-xs text-textcolor2">API Key</span>
             <TextInput marginBottom={false} size="sm" placeholder="AIza..." hideText={appSettings.hideApiKey} bind:value={appSettings.google.accessToken} />
             <GoogleSafetySettings />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Google Cloud Vertex AI" open={isProviderOpen('vertex', usesVertex)} inUse={usesVertex} onclick={() => toggleProvider('vertex', usesVertex)}>
+        <BotSettingsProviderSection title="Google Cloud Vertex AI" {...sectionProps('vertex')} onclick={() => toggleProvider('vertex', Boolean(providerInUse.vertex))}>
             <span class="text-xs text-textcolor2">Project ID</span>
             <TextInput marginBottom={false} size="sm" placeholder="..." bind:value={appSettings.google.projectId} oninput={clearVertexToken} />
 
@@ -146,59 +147,59 @@
             <GoogleSafetySettings />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="OpenAI" open={isProviderOpen('openai', usesOpenAI)} inUse={usesOpenAI} onclick={() => toggleProvider('openai', usesOpenAI)}>
+        <BotSettingsProviderSection title="OpenAI" {...sectionProps('openai')} onclick={() => toggleProvider('openai', Boolean(providerInUse.openai))}>
             <span class="text-xs text-textcolor2">OpenAI {m.apiKey()} <Help key="oaiapikey"/></span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" bind:value={appSettings.openAIKey} placeholder="sk-..." />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Anthropic Claude" open={isProviderOpen('anthropic', usesAnthropicOrAWS)} inUse={usesAnthropicOrAWS} onclick={() => toggleProvider('anthropic', usesAnthropicOrAWS)}>
+        <BotSettingsProviderSection title="Anthropic Claude" {...sectionProps('anthropic')} onclick={() => toggleProvider('anthropic', Boolean(providerInUse.anthropic))}>
             <span class="text-xs text-textcolor2">Claude {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" placeholder="sk-ant-..." bind:value={appSettings.claudeAPIKey} />
         </BotSettingsProviderSection>
 
-        <BotSettingsOpenRouterPanel bind:appSettings bind:activePreset bind:providerModelRole open={isProviderOpen('openrouter', usesOpenRouter)} inUse={usesOpenRouter} onToggle={() => toggleProvider('openrouter', usesOpenRouter)} />
-        <BotSettingsNanoGPTPanel bind:appSettings bind:activePreset bind:providerModelRole bind:nanogptInputModes open={isProviderOpen('nanogpt', usesNanoGPT)} inUse={usesNanoGPT} onToggle={() => toggleProvider('nanogpt', usesNanoGPT)} />
-        <BotSettingsOllamaPanel bind:appSettings bind:activePreset bind:providerModelRole open={isProviderOpen('ollama', usesOllamaLocal || usesOllamaCloud)} inUse={usesOllamaLocal || usesOllamaCloud} onToggle={() => toggleProvider('ollama', usesOllamaLocal || usesOllamaCloud)} />
-        <BotSettingsReverseProxyPanel bind:appSettings bind:activePreset bind:providerModelRole open={isProviderOpen('proxy', usesReverseProxy)} inUse={usesReverseProxy} onToggle={() => toggleProvider('proxy', usesReverseProxy)} />
+        <BotSettingsOpenRouterPanel bind:appSettings bind:activePreset bind:providerModelRole {...sectionProps('openrouter')} onToggle={() => toggleProvider('openrouter', Boolean(providerInUse.openrouter))} />
+        <BotSettingsNanoGPTPanel bind:appSettings bind:activePreset bind:providerModelRole bind:nanogptInputModes {...sectionProps('nanogpt')} onToggle={() => toggleProvider('nanogpt', Boolean(providerInUse.nanogpt))} />
+        <BotSettingsOllamaPanel bind:appSettings bind:activePreset bind:providerModelRole {...sectionProps('ollama')} onToggle={() => toggleProvider('ollama', Boolean(providerInUse.ollama))} />
+        <BotSettingsReverseProxyPanel bind:appSettings bind:activePreset bind:providerModelRole {...sectionProps('proxy')} onToggle={() => toggleProvider('proxy', Boolean(providerInUse.proxy))} />
 
-        <BotSettingsProviderSection title="Mistral AI" open={isProviderOpen('mistral', usesMistral)} inUse={usesMistral} onclick={() => toggleProvider('mistral', usesMistral)}>
+        <BotSettingsProviderSection title="Mistral AI" {...sectionProps('mistral')} onclick={() => toggleProvider('mistral', Boolean(providerInUse.mistral))}>
             <span class="text-xs text-textcolor2">Mistral {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" placeholder="..." bind:value={appSettings.mistralKey} />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Cohere" open={isProviderOpen('cohere', usesCohere)} inUse={usesCohere} onclick={() => toggleProvider('cohere', usesCohere)}>
+        <BotSettingsProviderSection title="Cohere" {...sectionProps('cohere')} onclick={() => toggleProvider('cohere', Boolean(providerInUse.cohere))}>
             <span class="text-xs text-textcolor2">Cohere {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" placeholder="..." bind:value={appSettings.cohereAPIKey} />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="NovelAI" open={isProviderOpen('novelai', usesNovelAI)} inUse={usesNovelAI} onclick={() => toggleProvider('novelai', usesNovelAI)}>
+        <BotSettingsProviderSection title="NovelAI" {...sectionProps('novelai')} onclick={() => toggleProvider('novelai', Boolean(providerInUse.novelai))}>
             <span class="text-xs text-textcolor2">NovelAI Bearer Token</span>
             <TextInput marginBottom={false} size="sm" bind:value={appSettings.novelai.token} />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="NovelList" open={isProviderOpen('novellist', usesNovelList)} inUse={usesNovelList} onclick={() => toggleProvider('novellist', usesNovelList)}>
+        <BotSettingsProviderSection title="NovelList" {...sectionProps('novellist')} onclick={() => toggleProvider('novellist', Boolean(providerInUse.novellist))}>
             <span class="text-xs text-textcolor2">NovelList {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" placeholder="..." bind:value={appSettings.novellistAPI} />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Mancer" open={isProviderOpen('mancer', usesMancer)} inUse={usesMancer} onclick={() => toggleProvider('mancer', usesMancer)}>
+        <BotSettingsProviderSection title="Mancer" {...sectionProps('mancer')} onclick={() => toggleProvider('mancer', Boolean(providerInUse.mancer))}>
             <span class="text-xs text-textcolor2">Mancer {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" placeholder="..." bind:value={appSettings.mancerHeader} />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="AI Horde" open={isProviderOpen('horde', usesHorde)} inUse={usesHorde} onclick={() => toggleProvider('horde', usesHorde)}>
+        <BotSettingsProviderSection title="AI Horde" {...sectionProps('horde')} onclick={() => toggleProvider('horde', Boolean(providerInUse.horde))}>
             <span class="text-xs text-textcolor2">Horde {m.apiKey()}</span>
             <TextInput hideText={appSettings.hideApiKey} marginBottom={false} size="sm" bind:value={appSettings.hordeConfig.apiKey} />
             <ChatFormatSettings />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Kobold" open={isProviderOpen('kobold', usesKobold)} inUse={usesKobold} onclick={() => toggleProvider('kobold', usesKobold)}>
+        <BotSettingsProviderSection title="Kobold" {...sectionProps('kobold')} onclick={() => toggleProvider('kobold', Boolean(providerInUse.kobold))}>
             <span class="text-xs text-textcolor2">Kobold URL</span>
             <TextInput marginBottom={false} size="sm" bind:value={activePreset.koboldURL} />
             <ChatFormatSettings />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="TextGen WebUI" open={isProviderOpen('textgen', usesTextGen)} inUse={usesTextGen} onclick={() => toggleProvider('textgen', usesTextGen)}>
+        <BotSettingsProviderSection title="TextGen WebUI" {...sectionProps('textgen')} onclick={() => toggleProvider('textgen', Boolean(providerInUse.textgen))}>
             <span class="text-xs text-textcolor2">Blocking {m.providerURL()}</span>
             <TextInput marginBottom={false} size="sm" bind:value={activePreset.textgenWebUIBlockingURL} placeholder="https://..." />
             <span class="text-draculared text-xs">You must use textgen webui with --public-api</span>
@@ -211,12 +212,12 @@
             <span class="text-draculared text-xs">Warning: For Ooba version over 1.7, use "Ooba" as model, and use url like http://127.0.0.1:5000/v1/chat/completions</span>
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Ooba" open={isProviderOpen('ooba', usesOoba)} inUse={usesOoba} onclick={() => toggleProvider('ooba', usesOoba)}>
+        <BotSettingsProviderSection title="Ooba" {...sectionProps('ooba')} onclick={() => toggleProvider('ooba', Boolean(providerInUse.ooba))}>
             <span class="text-xs text-textcolor2">Ooba {m.providerURL()}</span>
             <TextInput marginBottom={false} size="sm" bind:value={activePreset.textgenWebUIBlockingURL} placeholder="https://..." />
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title={m.plugin()} open={isProviderOpen('plugin', usesCustomPlugin)} inUse={usesCustomPlugin} onclick={() => toggleProvider('plugin', usesCustomPlugin)}>
+        <BotSettingsProviderSection title={m.plugin()} {...sectionProps('plugin')} onclick={() => toggleProvider('plugin', Boolean(providerInUse.plugin))}>
             <SelectInput bind:value={activePreset.currentPluginProvider}>
                 <OptionInput value="">None</OptionInput>
                 {#each $customProviderStore as plugin (plugin)}
@@ -225,7 +226,7 @@
             </SelectInput>
         </BotSettingsProviderSection>
 
-        <BotSettingsProviderSection title="Echo Model" open={isProviderOpen('echo', usesEcho)} inUse={usesEcho} onclick={() => toggleProvider('echo', usesEcho)}>
+        <BotSettingsProviderSection title="Echo Model" {...sectionProps('echo')} onclick={() => toggleProvider('echo', Boolean(providerInUse.echo))}>
             <span class="text-xs text-textcolor2">Echo Message</span>
             <TextAreaInput bind:value={appSettings.echoMessage} placeholder={echoPlaceholder} />
             <span class="text-xs text-textcolor2 mt-1">Echo Delay (Seconds)</span>
@@ -234,12 +235,11 @@
 
         {#each oaiCompRegistryProviders as regProv (regProv.id)}
             {@const keyId = regProv.keyIdentifier ?? regProv.id}
-            {@const inUse = activeKeyIdentifiers.has(keyId)}
+            {@const provKey = registryProviderKey(keyId)}
             <BotSettingsProviderSection
                 title={regProv.providerGroup}
-                open={isProviderOpen(`reg_${regProv.id}`, inUse)}
-                {inUse}
-                onclick={() => toggleProvider(`reg_${regProv.id}`, inUse)}
+                {...sectionProps(provKey)}
+                onclick={() => toggleProvider(provKey, Boolean(providerInUse[provKey]))}
             >
                 <span class="text-xs text-textcolor2">{regProv.providerGroup} {m.apiKey()}</span>
                 <TextInput

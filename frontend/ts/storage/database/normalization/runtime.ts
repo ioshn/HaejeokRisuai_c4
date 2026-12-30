@@ -77,6 +77,7 @@ const runtimeScalarDefaults = {
   resizeTextarea: defaultBoolean(false),
   characterFavorites: defaultStringArray(),
   characterHidden: defaultStringArray(),
+  hiddenSidebarProviders: defaultStringArray(),
 };
 
 const openAiCompatImageDefaults = {
@@ -183,6 +184,7 @@ const runtimeScalarKeys = [
   "resizeTextarea",
   "characterFavorites",
   "characterHidden",
+  "hiddenSidebarProviders",
 ] as const;
 
 type RuntimeScalarDefaults = ReturnType<
