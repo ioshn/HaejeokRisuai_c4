@@ -38,6 +38,7 @@ export const botSettingKeys = [
   "doNotChangeMainAndSubModels",
   "doNotChangeSeperateModels",
   "hideApiKey",
+  "hiddenSidebarProviders",
   "OaiCompAPIKeys",
   "modelAdditionalParams",
   "modelReasoningEffort",
@@ -88,6 +89,7 @@ export type BotSettings = Omit<
   | "modelAdditionalParams"
   | "modelReasoningEffort"
   | "roleCustomFlagOverrides"
+  | "hiddenSidebarProviders"
 > & {
   mistralKey: string;
   echoMessage: string;
@@ -96,6 +98,7 @@ export type BotSettings = Omit<
   modelAdditionalParams: Record<string, string>;
   modelReasoningEffort: Record<string, string>;
   roleCustomFlagOverrides: NonNullable<SettingFields["roleCustomFlagOverrides"]>;
+  hiddenSidebarProviders: string[];
 };
 
 /** Role of an auxiliary model override. 보조 모델 재정의의 역할. */
@@ -257,6 +260,7 @@ export function createBotSettingsDefaults(): BotSettings {
     doNotChangeMainAndSubModels: true,
     doNotChangeSeperateModels: true,
     hideApiKey: false,
+    hiddenSidebarProviders: [],
     OaiCompAPIKeys: {},
     modelAdditionalParams: {},
     modelReasoningEffort: {},

@@ -1655,5 +1655,9 @@
   "internalBackupIncludeAutoSettings": "Incluir autoguardados de ajustes",
   "internalBackupNewer": "Recientes",
   "internalBackupOlder": "Anteriores",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "Ocultar de la barra lateral",
+  "unregisterProviderFromSidebarNoKeyHint": "Se oculta automáticamente en la barra lateral cuando no hay clave API ni URL configurada.",
+  "sidebarProviderHiddenBadge": "Oculto",
+  "sidebarProviderNoApiKey": "Sin clave"
 }

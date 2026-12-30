@@ -189,10 +189,19 @@ export async function getPresetApplyPolicy(): Promise<PresetApplyPolicy> {
 export async function activatePresetWithPolicy(
   targetId: string,
   storage?: ISqlStorage,
-): Promise<void> {
+): Promise<boolean> {
   const sql = storage ?? (await getSqlStorage());
   const currentActive = await sql.preset.active.get();
-  if (currentActive?.id === targetId) return;
+  if (currentActive?.id === targetId) return true;
+
+  const totalPresets = await sql.preset.count();
+  const presetList =
+    totalPresets > 0
+      ? await sql.preset.list({ offset: 0, limit: totalPresets })
+      : [];
+  if (!presetList.some((preset) => preset.id === targetId)) {
+    return false;
+  }
 
   const policy = await getPresetApplyPolicy();
   if (
@@ -231,6 +240,7 @@ export async function activatePresetWithPolicy(
     }
   }
   await activatePresetById(targetId, sql);
+  return true;
 }
 
 export async function changeToPreset(id = 0) {

@@ -158,6 +158,7 @@
     {#key currentChat?.id}
         <ModelList
             triggerClass={slotClass(shown.main)}
+            filterSidebarProviders
             blankable
             value={shown.main}
             noneText={defaultMainLabel}
@@ -167,6 +168,7 @@
             <div class="flex-1 min-w-0">
                 <ModelList
                     triggerClass={slotClass(shown.sub)}
+                    filterSidebarProviders
                     blankable
                     value={shown.sub}
                     noneText={defaultSubLabel}
@@ -201,6 +203,7 @@
                         </div>
                         <ModelList
                             triggerClass={slotClass(shown.aux[task])}
+                            filterSidebarProviders
                             blankable
                             value={shown.aux[task]}
                             noneText={m.submodel()}

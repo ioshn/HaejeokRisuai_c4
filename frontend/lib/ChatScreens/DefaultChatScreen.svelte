@@ -71,6 +71,8 @@
     getSelectedFirstMessage,
     normalizeFirstMessageIndex,
   } from "src/ts/chat/firstMessageSelection";
+  import { sanitizeMissingChatModelBinding } from "src/ts/process/request/chatModelBinding";
+  import { isMissingBoundModelId } from "src/ts/model/providerVisibility";
   import * as m from "src/paraglide/messages";
   import Chat from "./Chat.svelte";
   import CreatorQuote from "./CreatorQuote.svelte";
@@ -235,6 +237,7 @@
 
   // A chat bound to a prompt preset activates that preset while focused,
   // regardless of whether the desktop sidebar is mounted or collapsed.
+  // If the bound preset was deleted, clear the stale binding to inherit default.
   let lastAppliedBoundPresetKey = "";
   $effect(() => {
     if (!isFocusedPane) return;
@@ -245,8 +248,38 @@
     if (key === lastAppliedBoundPresetKey) return;
     lastAppliedBoundPresetKey = key;
     untrack(() => {
-      void import("src/ts/storage/presets/presetService").then(
-        ({ activatePresetWithPolicy }) => activatePresetWithPolicy(presetId),
+      void (async () => {
+        const { activatePresetWithPolicy } = await import(
+          "src/ts/storage/presets/presetService"
+        );
+        const activated = await activatePresetWithPolicy(presetId);
+        if (!activated) {
+          const sql = await getSqlStorage();
+          await sql.chat.update(chatId, { bindedBotPreset: "" });
+        }
+      })();
+    });
+  });
+
+  // Reset only missing/deleted bound model slots (main, sub, or aux) back to
+  // default once settings are hydrated so stale chats never fail on obsolete models.
+  let lastCheckedModelBindingKey = "";
+  $effect(() => {
+    if (!isFocusedPane || !sharedSettingsReady) return;
+    const chatId = currentChatSession?.id;
+    const binding = currentChatSession?.modelBinding;
+    if (!chatId || !binding) return;
+    const customModels = sharedChatSettings.customModels;
+    const checkKey = `${chatId}:${binding.main}:${binding.sub}:${binding.separateAux}:${binding.aux?.memory ?? ""}:${binding.aux?.translate ?? ""}:${binding.aux?.emotion ?? ""}:${binding.aux?.otherAx ?? ""}:${customModels.length}`;
+    if (checkKey === lastCheckedModelBindingKey) return;
+    lastCheckedModelBindingKey = checkKey;
+    const sanitized = sanitizeMissingChatModelBinding(binding, (modelId) =>
+      isMissingBoundModelId(modelId, customModels),
+    );
+    if (!sanitized) return;
+    untrack(() => {
+      void getSqlStorage().then((sql) =>
+        sql.chat.update(chatId, { modelBinding: sanitized }),
       );
     });
   });
@@ -849,19 +882,12 @@
   }
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="w-full h-full relative cursor-auto"
   style={customStyle}
-  role="button"
-  tabindex="0"
   onclick={() => { openMenu = false; }}
-  onkeydown={(event) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openMenu = false;
-    }
-  }}
 >
   {#if appSettings.scrollNavButtonType !== "off" && totalMessageCount > 0}
     <div
@@ -977,7 +1003,8 @@
       {/if}
       <div
         bind:this={chatScrollContainer}
-        class="grow min-h-0 w-full flex flex-col-reverse overflow-y-auto relative default-chat-screen"
+        tabindex="-1"
+        class="grow min-h-0 w-full flex flex-col-reverse overflow-y-auto relative default-chat-screen outline-none"
         class:nodeonly-standard={standardTheme}
         style:--no-chat-max-width={chatMaxWidth(appSettings.chatLimitSize)}
         onscroll={handleScrollEvent}

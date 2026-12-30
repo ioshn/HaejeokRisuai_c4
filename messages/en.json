@@ -2663,5 +2663,9 @@
   "internalBackupIncludeAutoSettings": "Include setting auto-saves",
   "internalBackupNewer": "Newer",
   "internalBackupOlder": "Older",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "Unregister from sidebar",
+  "unregisterProviderFromSidebarNoKeyHint": "Automatically hidden from the sidebar model list while no API key or URL is configured.",
+  "sidebarProviderHiddenBadge": "Hidden",
+  "sidebarProviderNoApiKey": "No Key"
 }

@@ -35,7 +35,7 @@
         <span>{name} {@render children?.()}</span>
     {/if}
     <input 
-        class="hidden" 
+        class="sr-only" 
         type="checkbox" 
         alt={name}
         bind:checked={check}

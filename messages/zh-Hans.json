@@ -1698,5 +1698,9 @@
   "internalBackupIncludeAutoSettings": "包含设置自动保存",
   "internalBackupNewer": "较新",
   "internalBackupOlder": "较旧",
-  "longPressToPopupEditor": "Long press message to open popup editor"
+  "longPressToPopupEditor": "Long press message to open popup editor",
+  "unregisterProviderFromSidebar": "从侧边栏取消注册",
+  "unregisterProviderFromSidebarNoKeyHint": "未配置 API 密钥或 URL 时将自动从侧边栏模型列表中隐藏。",
+  "sidebarProviderHiddenBadge": "已隐藏",
+  "sidebarProviderNoApiKey": "无密钥"
 }

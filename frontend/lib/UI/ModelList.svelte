@@ -8,6 +8,13 @@
   import CheckInput from "./GUI/CheckInput.svelte";
   import { getModelInfo, getModelList } from 'src/ts/model/modellist';
   import { modelFavoritesStore } from 'src/ts/model/modelFavorites.svelte';
+  import {
+    PROVIDER_VISIBILITY_PRESET_KEYS,
+    PROVIDER_VISIBILITY_SETTING_KEYS,
+    isProviderHiddenInSidebar,
+    resolveProviderKeyForGroup,
+    resolveProviderKeyForModel,
+  } from 'src/ts/model/providerVisibility';
   import { ArrowLeft } from "@lucide/svelte";
 
   interface Props {
@@ -21,6 +28,7 @@
     noMargin?: boolean;
     noneText?: string;
     triggerClass?: string;
+    filterSidebarProviders?: boolean;
   }
 
   let { 
@@ -31,12 +39,13 @@
     excludesPrefix, 
     noMargin,
     noneText,
-    triggerClass
+    triggerClass,
+    filterSidebarProviders = false,
   }: Props = $props();
 
   let openOptions = $state(false);
 
-  const settingsKeys = ["customModels"] as const;
+  const settingsKeys = ["customModels", ...PROVIDER_VISIBILITY_SETTING_KEYS] as const;
   const settingsQuery = createSqlQuery({
     query: async () => {
       trackSettingKeys(settingsKeys);
@@ -44,6 +53,22 @@
       return sql.setting.getMany(settingsKeys);
     },
   });
+  const presetVisibilityQuery = createSqlQuery({
+    domains: ["preset"],
+    query: async () => {
+      if (!filterSidebarProviders) return null;
+      const sql = await getSqlStorage();
+      const active = await sql.preset.active.get();
+      const targetId =
+        active?.id ??
+        (await sql.preset.list({ offset: 0, limit: 1 })).at(0)?.id ??
+        null;
+      if (!targetId) return null;
+      return sql.preset.read(targetId, ...PROVIDER_VISIBILITY_PRESET_KEYS);
+    },
+  });
+  const visibilitySettings = $derived(settingsQuery.data ?? {});
+  const visibilityPreset = $derived(presetVisibilityQuery.data ?? null);
   const customModels = $derived(settingsQuery.data?.customModels ?? []);
 
   function changeModel(name: string) {
@@ -53,10 +78,35 @@
   }
 
   let showUnrec = $state(false);
-  let providers = $derived(getModelList({
+  let rawProviders = $derived(getModelList({
     recommendedOnly: !showUnrec,
     groupedByProvider: true
   }));
+
+  let providers = $derived.by(() => {
+    if (!filterSidebarProviders) return rawProviders;
+    return rawProviders.flatMap((group) => {
+      if (group.providerName === "@as-is") {
+        const visibleModels = group.models.filter((model) => {
+          const key = resolveProviderKeyForModel(model);
+          return !key || !isProviderHiddenInSidebar(key, visibilitySettings, visibilityPreset);
+        });
+        return visibleModels.length > 0
+          ? [{ ...group, models: visibleModels }]
+          : [];
+      }
+      const key = resolveProviderKeyForGroup(group.providerName, group.models);
+      if (key && isProviderHiddenInSidebar(key, visibilitySettings, visibilityPreset)) {
+        return [];
+      }
+      return [group];
+    });
+  });
+
+  let showHorde = $derived(
+    !filterSidebarProviders ||
+      !isProviderHiddenInSidebar("horde", visibilitySettings, visibilityPreset),
+  );
 
   let favoriteModels = $derived(
     modelFavoritesStore.favorites
@@ -121,22 +171,24 @@
         {/if}
       {/each}
 
-      <Accordion name="Horde">
-        {#await getHordeModels()}
-          <button class="p-2 text-left text-textcolor2">Loading...</button>
-        {:then models}
-          <button onclick={() => { changeModel("horde:::auto"); }} class="p-2 hover:text-green-500 text-left cursor-pointer">
-            Auto Model
-            <br><span class="text-textcolor2 text-xs">Performance: Auto</span>
-          </button>
-          {#each models as model, modelIndex (`${model.name}:${modelIndex}`)}
-            <button onclick={() => { changeModel("horde:::" + model.name); }} class="p-2 hover:text-green-500 text-left cursor-pointer">
-              {model.name.trim()}
-              <br><span class="text-textcolor2 text-xs">Performance: {model.performance.toFixed(1)}</span>
+      {#if showHorde}
+        <Accordion name="Horde">
+          {#await getHordeModels()}
+            <button class="p-2 text-left text-textcolor2">Loading...</button>
+          {:then models}
+            <button onclick={() => { changeModel("horde:::auto"); }} class="p-2 hover:text-green-500 text-left cursor-pointer">
+              Auto Model
+              <br><span class="text-textcolor2 text-xs">Performance: Auto</span>
             </button>
-          {/each}
-        {/await}
-      </Accordion>
+            {#each models as model, modelIndex (`${model.name}:${modelIndex}`)}
+              <button onclick={() => { changeModel("horde:::" + model.name); }} class="p-2 hover:text-green-500 text-left cursor-pointer">
+                {model.name.trim()}
+                <br><span class="text-textcolor2 text-xs">Performance: {model.performance.toFixed(1)}</span>
+              </button>
+            {/each}
+          {/await}
+        </Accordion>
+      {/if}
 
       {#if customModels.length > 0}
         <Accordion name={m.customModels()}>
